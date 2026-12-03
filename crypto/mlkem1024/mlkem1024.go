@@ -1,7 +1,12 @@
 // Package mlkem1024 provides ML-KEM-1024 key encapsulation primitives as defined in FIPS 203.
 package mlkem1024
 
-import "github.com/theQRL/go-qrllib/crypto/internal/mlkem1024"
+import (
+	"fmt"
+
+	cryptoerrors "github.com/theQRL/go-qrllib/crypto/errors"
+	"github.com/theQRL/go-qrllib/crypto/internal/mlkem1024"
+)
 
 const (
 	// SeedSize is the size in bytes of the seed used to deterministically generate
@@ -38,24 +43,41 @@ func NewDecapsulationKey(seed []byte) (*DecapsulationKey, error) {
 // Decapsulate recovers the shared secret from an ML-KEM-1024 ciphertext using
 // the decapsulation key.
 func (dk *DecapsulationKey) Decapsulate(ciphertext []byte) (sharedKey []byte, err error) {
+	if dk == nil {
+		return nil, cryptoerrors.ErrSecretKeyNil
+	}
+	if dk.key == nil {
+		return nil, cryptoerrors.ErrKeyUninitialised
+	}
 	return dk.key.Decapsulate(ciphertext)
 }
 
-// EncapsulationKey returns the public encapsulation key corresponding to dk.
+// EncapsulationKey returns the public encapsulation key corresponding to dk,
+// or nil if dk is nil or uninitialised.
 func (dk *DecapsulationKey) EncapsulationKey() *EncapsulationKey {
+	if dk == nil || dk.key == nil {
+		return nil
+	}
 	return &EncapsulationKey{dk.key.EncapsulationKey()}
 }
 
-// Bytes returns the decapsulation key seed in d || z form.
+// Bytes returns the decapsulation key seed in d || z form, or nil if dk is
+// nil or uninitialised.
 func (dk *DecapsulationKey) Bytes() []byte {
+	if dk == nil || dk.key == nil {
+		return nil
+	}
 	return dk.key.Bytes()
 }
 
 // Zeroize overwrites the decapsulation key's secret material with zeros on a
 // best-effort basis (see [github.com/theQRL/go-qrllib/SECURITY.md] on the
 // guarantee boundary under Go's memory model). Use it when the key is no
-// longer needed.
+// longer needed. Calling Zeroize on a nil or uninitialised key is a no-op.
 func (dk *DecapsulationKey) Zeroize() {
+	if dk == nil || dk.key == nil {
+		return
+	}
 	dk.key.Zeroize()
 }
 
@@ -78,11 +100,21 @@ func NewEncapsulationKey(ekBytes []byte) (*EncapsulationKey, error) {
 // Encapsulate produces a shared secret and ciphertext pair using this
 // encapsulation key.
 func (ek *EncapsulationKey) Encapsulate() (sharedKey, ciphertext []byte, err error) {
+	if ek == nil {
+		return nil, nil, cryptoerrors.ErrPublicKeyNil
+	}
+	if ek.key == nil {
+		return nil, nil, fmt.Errorf("ml-kem-1024: %w", cryptoerrors.ErrInvalidPublicKey)
+	}
 	return ek.key.Encapsulate()
 }
 
-// Bytes returns the encoded form of the encapsulation key.
+// Bytes returns the encoded form of the encapsulation key, or nil if ek is
+// nil or uninitialised.
 func (ek *EncapsulationKey) Bytes() []byte {
+	if ek == nil || ek.key == nil {
+		return nil
+	}
 	return ek.key.Bytes()
 }
 
