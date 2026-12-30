@@ -122,6 +122,25 @@ also be reflected in the commit message that introduces it (with a
 `BREAKING CHANGE:` footer where appropriate so semantic-release picks
 it up).
 
+### XMSS SHAKE interoperability
+
+**Breaking change for users of `crypto/xmss/rfc8391` with OIDs 7, 8 and 9.**
+`NewKeyPair` and `Verify` now use SHAKE128 with 32-byte outputs for these
+sets, as specified in [RFC 8391 §5.3][xmss-params]. `MarshalPublicKey`
+exports SHAKE128 trees of heights 10, 16 and 20 under those OIDs and returns
+`ErrUnsupportedParameterSet` for SHAKE256 trees.
+
+Earlier versions exported SHAKE256 trees under the same identifiers.
+The OID cannot distinguish those keys from conforming keys. Signatures
+from those trees will no longer verify through this wrapper, and passing
+the same expanded seed to `NewKeyPair` will produce a different public key.
+Before upgrading, identify affected exports from their provenance and retain
+their original public keys, hash selection and signing state. Do not relabel
+keys or reset a tree's signing index. The SHA-2 sets, QRL descriptors and
+wallet defaults are unchanged.
+
+[xmss-params]: https://www.rfc-editor.org/rfc/rfc8391.html#section-5.3
+
 ### ML-DSA-87 signing is now hedged by default
 
 Public ML-DSA-87 signing — `MLDSA87.Sign`, `MLDSA87.SignAttached`,

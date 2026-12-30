@@ -473,21 +473,20 @@ To run them locally, see [`.github/acvp/README.md`](.github/acvp/README.md).
   (published August 2018) and was built to support the QRL v1 blockchain at
   launch. It is **not intended as a general RFC-compliant XMSS implementation**;
   its role here is to keep v1 mainnet addresses parseable, verifiable, and
-  signable during the v1 → v2 migration. Where parameter-set choices happen to
-  overlap with RFC 8391 (XMSS-SHA2_10_256 and XMSS-SHAKE_256_10_256), signatures
-  produced by go-qrllib verify under the RFC 8391 reference implementation, and
-  reference signatures verify under go-qrllib via the
-  [`crypto/xmss/rfc8391`](crypto/xmss/rfc8391/) sub-package. This is exercised
-  bidirectionally in CI by
-  [`.github/cross-verify/`](.github/cross-verify/README.md),
-  pinned to the original RFC 8391 reference. The library does not track later
+  signable during the v1 → v2 migration. The
+  [`crypto/xmss/rfc8391`](crypto/xmss/rfc8391/) sub-package maps the RFC's
+  32-byte XMSS parameter sets to SHA-256 or SHAKE128 at heights 10, 16 and 20.
+  See [RELEASE.md](RELEASE.md#xmss-shake-interoperability) for compatibility
+  with earlier SHAKE exports. The bidirectional
+  [cross-verification CI](.github/cross-verify/README.md) exercises
+  XMSS-SHA2_10_256 with the original RFC 8391 reference implementation.
+  The library does not track later
   standards updates such as NIST SP 800-208 (October 2020), which refined
   `expand_seed` to take additional inputs. Adopting that refinement would
   change the keypair derived from any given seed and break compatibility with
   existing v1 mainnet addresses, so it is intentionally not applied here. New
   signature issuance on QRL uses **ML-DSA-87 (FIPS 204)**.
-  **`SHAKE_128`** is a pre-standardisation QRL-specific hash variant, retained
-  for v1 mainnet address compatibility only. See
+  See
   [SECURITY.md](SECURITY.md#parameter-set-provenance) for the full provenance
   discussion.
 - **ML-KEM-1024**: FIPS 203 (Module-Lattice-Based Key-Encapsulation Mechanism).

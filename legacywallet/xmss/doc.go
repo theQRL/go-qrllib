@@ -8,12 +8,11 @@
 //
 // The wallet constructors accept any [github.com/theQRL/go-qrllib/crypto/xmss.HashFunction]
 // — SHA2_256, SHAKE_128, or SHAKE_256 — to preserve the layout of v1
-// addresses that were minted under each. SHAKE_128 in particular is a
-// QRL-specific extension retained for legacy address compatibility from
-// QRL's pre-standardisation XMSS implementation; it is not one of the
-// parameter sets approved by NIST SP 800-208 and is not recommended for
-// new wallets. Recovery, verification and signing for existing SHAKE_128
-// addresses remains supported and unchanged. See
+// addresses that were minted under each. This wallet retains SHAKE_128
+// for legacy address compatibility. It is outside the parameter sets
+// approved by NIST SP 800-208 and is not recommended for new wallets.
+// Recovery, verification and signing for existing SHAKE_128 addresses
+// remain supported and unchanged. See
 // [github.com/theQRL/go-qrllib/crypto/xmss.SHAKE_128] for the per-enum
 // note and SECURITY.md for the parameter-set provenance summary.
 //

@@ -81,9 +81,9 @@ func NewWalletFromExtendedSeed(extendedSeed [ExtendedSeedSize]uint8) (*XMSSWalle
 // NewWalletFromHeight generates a fresh XMSS wallet of the given height
 // using the supplied hashFunction and a system-random 48-byte seed.
 //
-// Same SHAKE_128 caveat as NewWalletFromSeed: SHAKE_128 is a QRL-specific
-// extension retained for legacy compatibility and is not recommended for
-// new wallets. Prefer SHAKE_256 (or SHA2_256) for any newly-created
+// As in [NewWalletFromSeed], SHAKE_128 is retained for compatibility
+// with existing addresses and is not recommended for new wallets.
+// Prefer SHAKE_256 (or SHA2_256) for any newly-created
 // XMSS wallet, and prefer ML-DSA-87 (FIPS 204) over XMSS for any new
 // signing identity that does not need to inherit a v1 address.
 func NewWalletFromHeight(height xmss.Height, hashFunction xmss.HashFunction) (*XMSSWallet, error) {

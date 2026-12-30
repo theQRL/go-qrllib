@@ -8,9 +8,8 @@ import (
 	"github.com/theQRL/go-qrllib/crypto/xmss"
 )
 
-// ParameterSet identifies one of the RFC 8391 / NIST SP 800-208
-// parameter sets by its 32-bit OID. The numeric values are defined in
-// RFC 8391 §5.3.
+// ParameterSet identifies an XMSS parameter set from RFC 8391 §5.3
+// by its 32-bit OID from §8, Table 7.
 type ParameterSet uint32
 
 const (
@@ -72,7 +71,8 @@ func (p ParameterSet) HashFunction() (xmss.HashFunction, error) {
 	case XMSS_SHA2_10_256, XMSS_SHA2_16_256, XMSS_SHA2_20_256:
 		return xmss.SHA2_256, nil
 	case XMSS_SHAKE_10_256, XMSS_SHAKE_16_256, XMSS_SHAKE_20_256:
-		return xmss.SHAKE_256, nil
+		// RFC 8391 §5.3, Table 2 specifies SHAKE128 with 32-byte outputs.
+		return xmss.SHAKE_128, nil
 	default:
 		return 0, fmt.Errorf("%w: 0x%08x", ErrUnsupportedParameterSet, uint32(p))
 	}
@@ -112,7 +112,7 @@ func inferParameterSet(hf xmss.HashFunction, h xmss.Height) (ParameterSet, error
 		case 20:
 			return XMSS_SHA2_20_256, nil
 		}
-	case xmss.SHAKE_256:
+	case xmss.SHAKE_128:
 		switch h {
 		case 10:
 			return XMSS_SHAKE_10_256, nil
@@ -163,9 +163,8 @@ func NewKeyPair(p ParameterSet, expandedSeed *[ExpandedSeedSize]uint8) (*xmss.XM
 //	OID(4 bytes, big-endian) || root(32) || pub_seed(32) = 68 bytes
 //
 // The tree's hash function and height are mapped to the corresponding
-// RFC 8391 OID; trees that don't fit one of the supported
-// parameter sets (e.g. SHAKE_128 trees, or odd-numbered heights) get
-// rejected with [ErrUnsupportedParameterSet].
+// RFC 8391 OID. Unsupported combinations, including SHAKE_256
+// trees, return [ErrUnsupportedParameterSet].
 func MarshalPublicKey(x *xmss.XMSS) ([]byte, error) {
 	p, err := inferParameterSet(x.GetHashFunction(), x.GetHeight())
 	if err != nil {

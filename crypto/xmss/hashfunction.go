@@ -7,10 +7,7 @@ import (
 )
 
 // HashFunction selects the underlying hash primitive used by the XMSS
-// construction. The supported values reflect QRL's pre-standardisation
-// XMSS implementation rather than the parameter sets formalised later
-// in NIST SP 800-208 — see the SHAKE_128 note below for the specific
-// non-standard case that is retained for legacy compatibility.
+// construction. These values are also encoded in QRL descriptors.
 type HashFunction uint8
 
 const (
@@ -19,8 +16,8 @@ const (
 	// "Standards alignment" for the relationship to NIST SP 800-208.
 	SHA2_256 HashFunction = iota
 
-	// SHAKE_128 is a QRL-specific extension retained for legacy address
-	// compatibility from QRL's pre-standardisation XMSS implementation.
+	// SHAKE_128 is used for legacy QRL addresses and RFC 8391
+	// XMSS-SHAKE_h_256 (32-byte outputs at heights 10, 16 and 20).
 	// It is NOT one of the parameter sets approved by NIST SP 800-208
 	// (which standardises only SHA2 and SHAKE_256 for XMSS) and is NOT
 	// recommended for new wallets: with a 32-byte output, SHAKE_128
@@ -32,13 +29,12 @@ const (
 	// New issuance on QRL is moving to ML-DSA-87 (FIPS 204), which is
 	// unaffected by this consideration. Existing v1 mainnet addresses
 	// minted under SHAKE_128 must continue to be parseable, verifiable
-	// and signable; that is the only reason this enum entry survives.
+	// and signable.
 	// See SECURITY.md for the parameter-set provenance summary.
 	SHAKE_128
 
-	// SHAKE_256 — XMSS-SHAKE_*_256 family. Signature format matches
-	// RFC 8391 (Aug 2018); see the package doc and SECURITY.md
-	// "Standards alignment" for the relationship to NIST SP 800-208.
+	// SHAKE_256 selects SHAKE256 with a 32-byte output. RFC 8391
+	// uses SHAKE256 only for its 64-byte SHAKE parameter sets.
 	SHAKE_256
 )
 

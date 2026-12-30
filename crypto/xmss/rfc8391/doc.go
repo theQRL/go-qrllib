@@ -3,15 +3,9 @@
 //
 // # What this package is for
 //
-// QRL's [github.com/theQRL/go-qrllib/crypto/xmss] implementation is
-// signature-format compliant with RFC 8391 for the XMSS-SHA2_h_256 and
-// XMSS-SHAKE_256_h_256 parameter sets — signatures it produces verify
-// correctly under the reference implementation at
-// [github.com/XMSS/xmss-reference]. The cross-implementation
-// verification CI in `.github/cross-verify/` confirms this.
-//
-// Two QRL-specific conventions, however, prevent the *opposite*
-// direction (reference → go-qrllib) from working out of the box:
+// This package provides interoperability with [github.com/XMSS/xmss-reference]
+// for the XMSS-SHA2_h_256 and XMSS-SHAKE_h_256 parameter sets below.
+// It handles two differences between QRL keys and the reference format.
 //
 //  1. **Seed derivation.** [xmss.InitializeTree] expands a 48-byte
 //     seed via SHAKE256 into the 96 bytes (SK_SEED || SK_PRF ||
@@ -52,12 +46,13 @@
 // implemented. Calling [NewKeyPair] / [UnmarshalPublicKey] with one
 // of those OIDs returns [ErrUnsupportedParameterSet].
 //
-// QRL's pre-standardisation SHAKE_128 hash variant is not part of
-// RFC 8391 and has no OID; this package will not produce or consume
-// SHAKE_128 keys. Use the parent [xmss] package directly for those.
+// RFC 8391 §5.3 uses SHAKE128 with 32-byte outputs for OIDs 7, 8 and 9.
+// Earlier versions of this package used SHAKE256 for these OIDs.
+// The OID alone cannot distinguish those exports from RFC keys.
+// See RELEASE.md for compatibility guidance.
 //
 // # Bidirectional cross-verify
 //
-// See `.github/cross-verify/` for the working bidirectional CI that
-// exercises this package.
+// The CI in .github/cross-verify/ exercises XMSS-SHA2_10_256.
+// The package tests also check XMSS-SHAKE_10_256 against reference outputs.
 package rfc8391

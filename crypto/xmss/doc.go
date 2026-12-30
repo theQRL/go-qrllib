@@ -2,11 +2,9 @@
 // hash-based signature primitive used by QRL v1 mainnet addresses.
 // The implementation predates RFC 8391 and is retained as a v1 → v2
 // migration shim — it is not intended as a general standards-tracking
-// XMSS implementation. Where parameter-set choices overlap with
-// RFC 8391 (XMSS-SHA2_10_256, XMSS-SHAKE_256_10_256), signatures
-// produced by this package are wire-compatible with the RFC 8391
-// reference implementation, and bidirectional cross-verify against
-// the reference is exercised in CI via the [rfc8391] sub-package.
+// XMSS implementation. The [rfc8391] sub-package supports interoperability
+// with the RFC 8391 reference implementation. CI checks both directions
+// for XMSS-SHA2_10_256.
 // See SECURITY.md for the full provenance discussion.
 //
 // # CRITICAL WARNING: STATEFUL SIGNATURE SCHEME
@@ -57,14 +55,14 @@
 //   - h ∈ {4, 6, …, [MaxHeight]} (even tree heights above k; h = 2 is
 //     rejected because BDS traversal needs h > k)
 //
-// Combined with the supported [HashFunction] values, this gives the
-// following concrete parameter sets:
+// For heights 10, 16 and 20, RFC 8391 §5.3 defines these families
+// with 32-byte outputs:
 //
-//   - XMSS-SHA2_h_256 — RFC 8391 (Aug 2018) signature format
-//   - XMSS-SHAKE_256_h_256 — RFC 8391 (Aug 2018) signature format
-//   - XMSS-SHAKE_128_h_256 — QRL pre-standardisation extension, retained
-//     for legacy v1 address compatibility (see [SHAKE_128]). Not part of
-//     RFC 8391 or NIST SP 800-208. Not recommended for new wallets.
+//   - XMSS-SHA2_h_256 uses [SHA2_256].
+//   - XMSS-SHAKE_h_256 uses [SHAKE_128].
+//
+// [SHAKE_256] remains available to QRL callers. RFC 8391 assigns no
+// OID to SHAKE256 with a 32-byte output.
 //
 // Note: this implementation follows the original RFC 8391 (Aug 2018)
 // `expand_seed` construction, not the NIST SP 800-208 (Oct 2020)
@@ -80,7 +78,7 @@
 //
 // Supported hash functions:
 //   - SHA2_256: SHA-256 based
-//   - SHAKE_128: SHAKE128 based (legacy QRL extension)
+//   - SHAKE_128: SHAKE128 based
 //   - SHAKE_256: SHAKE256 based
 //
 // # Thread Safety

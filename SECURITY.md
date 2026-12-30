@@ -114,8 +114,8 @@ The library exposes three hash-function options:
 | HashFunction | Status |
 | --- | --- |
 | `SHA2_256` | XMSS-SHA2_*_256 family — RFC 8391 (Aug 2018) signature format. See "Standards alignment" below for the relationship to SP 800-208. |
-| `SHAKE_256` | XMSS-SHAKE_*_256 family — RFC 8391 (Aug 2018) signature format. See "Standards alignment" below for the relationship to SP 800-208. |
-| `SHAKE_128` | **QRL-specific extension, retained for legacy compatibility from QRL's pre-standardisation XMSS implementation.** Not part of NIST SP 800-208. With a 32-byte output it offers approximately 64-bit quantum security under a Grover-style attack — theoretically reduced relative to SHAKE_256 / SHA2_256 (~128-bit quantum). **Not recommended for new wallets.** Existing v1 mainnet addresses minted under SHAKE_128 must continue to be parseable, verifiable and signable, which is the only reason this option survives. |
+| `SHAKE_256` | SHAKE256 with 32-byte outputs. RFC 8391 assigns no XMSS OID to this combination. |
+| `SHAKE_128` | Used by legacy QRL addresses and by RFC 8391 XMSS-SHAKE_h_256 at heights 10, 16 and 20. Not part of NIST SP 800-208. With a 32-byte output it offers approximately 64-bit quantum security under a Grover-style attack — theoretically reduced relative to SHAKE_256 / SHA2_256 (~128-bit quantum). **Not recommended for new wallets.** Existing v1 mainnet addresses minted under SHAKE_128 must continue to be parseable, verifiable and signable. |
 
 Signatures produced by go-qrllib for the **XMSS-SHA2_10_256** parameter
 set match the RFC 8391 (August 2018) signature format and verify under
