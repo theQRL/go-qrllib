@@ -28,11 +28,13 @@ type XMSSParams struct {
 }
 
 // NewWOTSParams constructs a WOTS+ parameter set from `(n, w)`. The
-// only `w` value supported by RFC 8391 / the QRL XMSS implementation is
-// `w = 16`; the additional logW values (2, 8) covered by the panic
-// guard below correspond to RFC 8391's other published WOTS+ choices
-// (`w = 4`, `w = 256`) and are accepted here defensively in case a
-// future caller needs them.
+// only `w` the QRL XMSS implementation supports is `w = 16`, the value
+// every RFC 8391 XMSS parameter set uses. This constructor also accepts
+// `w = 4` (the other width RFC 8391 §3.1.1 allows for WOTS+) and
+// `w = 256` (not an RFC 8391 width), but no key can be generated and no
+// signature verified at either: [XMSSFastGenKeyPair],
+// [VerifyWithCustomWOTSParamW] and [GetHeightFromSigSize] accept
+// `w = 16` only.
 //
 // Panic policy (see SECURITY.md "Panic policy"). Every supported
 // upstream call site reaches this constructor with `w = WOTSParamW`

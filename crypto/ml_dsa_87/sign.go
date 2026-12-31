@@ -186,6 +186,11 @@ func cryptoSignSignatureAttempts(sig, m []uint8, pre []uint8, rnd [RND_BYTES]uin
 		zeroPolyVecL(&s1)
 		zeroPolyVecK(&s2)
 		zeroPolyVecK(&t0)
+		// The mask y and the response z = y + c*s1 of the last attempt.
+		// z is copied into sig before this runs when the attempt was
+		// accepted.
+		zeroPolyVecL(&y)
+		zeroPolyVecL(&z)
 	}()
 
 	// The defer above must stay ahead of this return: it is what wipes the

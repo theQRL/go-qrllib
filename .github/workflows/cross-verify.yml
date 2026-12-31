@@ -133,8 +133,19 @@ jobs:
           echo "✓ reference → go-qrllib: PASSED"
 
   xmss-cross-verify:
-    name: XMSS (SHA2_10_256) Cross-Verification
+    name: XMSS (${{ matrix.name }}) Cross-Verification
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # RFC 8391 OID 1 (SHA-256) and OID 7 (SHAKE128, 32-byte output).
+          - set: sha2
+            name: SHA2_10_256
+          - set: shake
+            name: SHAKE_10_256
+    env:
+      XMSS_SET: ${{ matrix.set }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,7 +172,7 @@ jobs:
           echo "Reference commit: $(git rev-parse --short HEAD)"
 
       - name: Generate go-qrllib XMSS signature
-        run: go run .github/cross-verify/xmss_sign.go
+        run: go run .github/cross-verify/xmss_sign.go "$XMSS_SET"
 
       - name: Compile reference verifier
         run: |
@@ -174,7 +185,7 @@ jobs:
       - name: Verify go-qrllib signature with reference (forward direction)
         run: |
           echo "=== Forward: go-qrllib signs, reference verifies ==="
-          /tmp/verify_xmss
+          /tmp/verify_xmss "$XMSS_SET"
           echo "✓ go-qrllib → reference: PASSED"
 
       - name: Compile reference signer (reverse direction)
@@ -192,12 +203,12 @@ jobs:
             xmss.c xmss_core.c xmss_commons.c utils.c -lcrypto
 
       - name: Generate reference XMSS signature with seeded keypair
-        run: /tmp/sign_xmss_ref
+        run: /tmp/sign_xmss_ref "$XMSS_SET"
 
       - name: Verify reference signature with go-qrllib (reverse direction)
         run: |
           echo "=== Reverse: reference signs, go-qrllib verifies via rfc8391 sub-package ==="
-          go run .github/cross-verify/xmss_verify.go
+          go run .github/cross-verify/xmss_verify.go "$XMSS_SET"
           echo "✓ reference → go-qrllib: PASSED"
           echo ""
           echo "Both directions verified. See .github/cross-verify/README.md for details."

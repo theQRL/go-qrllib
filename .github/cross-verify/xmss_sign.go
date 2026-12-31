@@ -1,4 +1,10 @@
 // xmss_sign.go - Generate XMSS signature for cross-verification
+//
+// Usage: go run xmss_sign.go [sha2|shake]
+//
+// "sha2" (the default) signs with XMSS-SHA2_10_256 (RFC 8391 OID 1);
+// "shake" signs with XMSS-SHAKE_10_256 (OID 7), which RFC 8391 defines
+// over SHAKE128 with a 32-byte output (xmss.SHAKE_128 here).
 package main
 
 import (
@@ -9,14 +15,26 @@ import (
 )
 
 func main() {
+	name, hashFunction := "XMSS-SHA2_10_256", xmss.SHA2_256
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "sha2":
+		case "shake":
+			name, hashFunction = "XMSS-SHAKE_10_256", xmss.SHAKE_128
+		default:
+			fmt.Fprintf(os.Stderr, "unknown parameter set %q (want sha2 or shake)\n", os.Args[1])
+			os.Exit(1)
+		}
+	}
+
 	// Deterministic seed for reproducibility (48 bytes)
 	seed := make([]byte, 48)
 	for i := range seed {
 		seed[i] = byte(i)
 	}
 
-	// Use SHA2_256 and height 10 to match XMSS-SHA2_10_256 OID
-	tree, err := xmss.InitializeTree(10, xmss.SHA2_256, seed)
+	// Height 10 to match the XMSS-*_10_256 OIDs
+	tree, err := xmss.InitializeTree(10, hashFunction, seed)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -35,7 +53,7 @@ func main() {
 	pk := append(tree.GetRoot(), tree.GetPKSeed()...)
 
 	// Self-verify
-	if !xmss.Verify(xmss.SHA2_256, msg, sig, pk) {
+	if !xmss.Verify(hashFunction, msg, sig, pk) {
 		fmt.Fprintln(os.Stderr, "Self-verification failed!")
 		os.Exit(1)
 	}
@@ -57,7 +75,7 @@ func main() {
 	os.WriteFile("/tmp/xmss_sk_prf.bin", skPrf, 0644)
 	os.WriteFile("/tmp/xmss_pub_seed.bin", pubSeed, 0644)
 
-	fmt.Printf("go-qrllib XMSS-SHA2_10_256:\n")
+	fmt.Printf("go-qrllib %s:\n", name)
 	fmt.Printf("  PK size:   %d bytes\n", len(pk))
 	fmt.Printf("  Sig size:  %d bytes\n", len(sig))
 	fmt.Printf("  Seed size: %d bytes\n", len(seed))

@@ -31,7 +31,7 @@
 //
 // Public ML-DSA-87 signing — [MLDSA87.Sign], [MLDSA87.SignAttached],
 // the `wallet/ml_dsa_87` Sign wrapper, and the [crypto.Signer]-style
-// [CryptoSigner.Sign] — is **always hedged** per FIPS 204 §3.4 (the
+// [CryptoSigner.Sign] — is **hedged by default** per FIPS 204 §3.4 (the
 // recommended mode). Each call mixes fresh `crypto/rand` randomness
 // into the per-signature `RND_BYTES` value, so two calls with the
 // same `(key, ctx, message)` produce **distinct** signatures, both of
@@ -103,7 +103,7 @@ import (
 	cryptoerrors "github.com/theQRL/go-qrllib/crypto/errors"
 )
 
-// MLDSA87 holds an ML-DSA-87 keypair. Signing is **always hedged**
+// MLDSA87 holds an ML-DSA-87 keypair. Signing is **hedged by default**
 // (per FIPS 204 §3.4 — the recommended mode); the previous
 // `randomizedSigning bool` field was removed in TOB-QRLLIB-6 alongside
 // the dead deterministic-default path. Callers needing
@@ -219,19 +219,21 @@ func NewMLDSA87FromHexSeed(hexSeed string) (*MLDSA87, error) {
 		hexSeed = hexSeed[2:]
 	}
 	unsizedSeed, err := hex.DecodeString(hexSeed)
-	if err != nil {
-		// hex.DecodeString's error echoes input characters; return the
-		// sanitized sentinel instead.
-		return nil, cryptoerrors.ErrInvalidHexSeed
-	}
 	// The decoded seed is secret material; wipe the heap-allocated
-	// intermediate buffer once we no longer need it. The fixed-size
+	// intermediate buffer once we no longer need it. This is registered
+	// before the error check because hex.DecodeString returns the bytes
+	// it decoded ahead of a malformed character. The fixed-size
 	// stack array `seed` is also wiped after key derivation completes —
 	// NewMLDSA87FromSeed copies it into the returned struct, so the
 	// local copy is no longer needed after that call. Best-effort under
 	// Go's memory model (see SECURITY.md and MLDSA87.Zeroize).
 	// (TOB-QRLLIB-10)
 	defer zeroBytes(unsizedSeed)
+	if err != nil {
+		// hex.DecodeString's error echoes input characters; return the
+		// sanitized sentinel instead.
+		return nil, cryptoerrors.ErrInvalidHexSeed
+	}
 
 	if len(unsizedSeed) != SEED_BYTES {
 		return nil, cryptoerrors.ErrInvalidSeed

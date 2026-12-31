@@ -31,6 +31,21 @@ import (
 const expandedSeedSize = 96
 
 func main() {
+	// Optional argument: "sha2" (default, XMSS-SHA2_10_256) or "shake"
+	// (XMSS-SHAKE_10_256). The reference's public key must carry the
+	// matching OID.
+	want := rfc8391.XMSS_SHA2_10_256
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "sha2":
+		case "shake":
+			want = rfc8391.XMSS_SHAKE_10_256
+		default:
+			fmt.Fprintf(os.Stderr, "unknown parameter set %q (want sha2 or shake)\n", os.Args[1])
+			os.Exit(1)
+		}
+	}
+
 	pk, err := os.ReadFile("/tmp/xmss_ref_pk.bin")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Cannot read xmss_ref_pk.bin: %v\n", err)
@@ -64,10 +79,20 @@ func main() {
 	var expandedSeed [expandedSeedSize]uint8
 	copy(expandedSeed[:], expandedSeedBytes)
 
+	got, _, _, err := rfc8391.UnmarshalPublicKey(rfcPK)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "rfc8391.UnmarshalPublicKey: %v\n", err)
+		os.Exit(1)
+	}
+	if got != want {
+		fmt.Fprintf(os.Stderr, "reference public key is %s, want %s\n", got, want)
+		os.Exit(1)
+	}
+
 	// Reconstruct the keypair from the same 96 bytes the reference
 	// used. If the keypair-derivation equivalence holds, this go-qrllib
 	// tree's pk should match the reference's pk byte-for-byte.
-	tree, err := rfc8391.NewKeyPair(rfc8391.XMSS_SHA2_10_256, &expandedSeed)
+	tree, err := rfc8391.NewKeyPair(want, &expandedSeed)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "rfc8391.NewKeyPair: %v\n", err)
 		os.Exit(1)
@@ -90,7 +115,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("go-qrllib XMSS-SHA2_10_256 verifier:\n")
+	fmt.Printf("go-qrllib %s verifier:\n", want)
 	fmt.Printf("  Reference PK (root||pub_seed): %d bytes\n", len(pk))
 	fmt.Printf("  Reference PK (RFC layout):     %d bytes\n", len(rfcPK))
 	fmt.Printf("  Signature:                     %d bytes\n", len(sig))

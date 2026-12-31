@@ -49,8 +49,11 @@ func (s *CryptoSigner) Public() crypto.PublicKey {
 //
 // The rand parameter, when non-nil, is honoured as the source of the
 // per-signature RND_BYTES (FIPS 204 §3.4 hedged signing); when nil,
-// crypto/rand is used. Either way signing is hedged — the deterministic
-// path was removed in TOB-QRLLIB-6 alongside the rand-discarding bug.
+// crypto/rand is used. The randomness is whatever the reader yields: a
+// reader of constant bytes gives a deterministic signature (all zeros
+// is FIPS 204 deterministic mode, as [MLDSA87.SignDeterministic]
+// produces). The deterministic default was removed in TOB-QRLLIB-6
+// alongside the rand-discarding bug.
 func (s *CryptoSigner) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	if s == nil || s.d == nil {
 		return nil, cryptoerrors.ErrSecretKeyNil

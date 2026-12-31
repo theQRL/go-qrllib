@@ -3,10 +3,11 @@
 // The implementation predates RFC 8391 and is retained as a v1 → v2
 // migration shim — it is not intended as a general standards-tracking
 // XMSS implementation. Where parameter-set choices overlap with
-// RFC 8391 (XMSS-SHA2_10_256, XMSS-SHAKE_256_10_256), signatures
-// produced by this package are wire-compatible with the RFC 8391
-// reference implementation, and bidirectional cross-verify against
-// the reference is exercised in CI via the [rfc8391] sub-package.
+// RFC 8391 (XMSS-SHA2_h_256 and XMSS-SHAKE_h_256 at h = 10, 16, 20),
+// signatures produced by this package are wire-compatible with the
+// RFC 8391 reference implementation, and bidirectional cross-verify
+// against the reference is exercised in CI, for XMSS-SHA2_10_256 and
+// XMSS-SHAKE_10_256, via the [rfc8391] sub-package.
 // See SECURITY.md for the full provenance discussion.
 //
 // # CRITICAL WARNING: STATEFUL SIGNATURE SCHEME
@@ -60,11 +61,15 @@
 // Combined with the supported [HashFunction] values, this gives the
 // following concrete parameter sets:
 //
-//   - XMSS-SHA2_h_256 — RFC 8391 (Aug 2018) signature format
-//   - XMSS-SHAKE_256_h_256 — RFC 8391 (Aug 2018) signature format
-//   - XMSS-SHAKE_128_h_256 — QRL pre-standardisation extension, retained
-//     for legacy v1 address compatibility (see [SHAKE_128]). Not part of
-//     RFC 8391 or NIST SP 800-208. Not recommended for new wallets.
+//   - [SHA2_256] — RFC 8391 (Aug 2018) XMSS-SHA2_h_256 signature format
+//   - [SHAKE_128] — RFC 8391 (Aug 2018) XMSS-SHAKE_h_256 signature
+//     format (SHAKE128 with a 32-byte output). Retained for legacy v1
+//     address compatibility. Not part of NIST SP 800-208. Not
+//     recommended for new wallets.
+//   - [SHAKE_256] — SHAKE256 with a 32-byte output. Not an RFC 8391
+//     parameter set (the RFC uses SHAKE256 only at 64 bytes).
+//
+// RFC 8391 assigns OIDs to these families only at heights 10, 16 and 20.
 //
 // Note: this implementation follows the original RFC 8391 (Aug 2018)
 // `expand_seed` construction, not the NIST SP 800-208 (Oct 2020)
@@ -80,7 +85,7 @@
 //
 // Supported hash functions:
 //   - SHA2_256: SHA-256 based
-//   - SHAKE_128: SHAKE128 based (legacy QRL extension)
+//   - SHAKE_128: SHAKE128 based (legacy; not in NIST SP 800-208)
 //   - SHAKE_256: SHAKE256 based
 //
 // # Thread Safety

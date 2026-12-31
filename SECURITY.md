@@ -114,12 +114,18 @@ The library exposes three hash-function options:
 | HashFunction | Status |
 | --- | --- |
 | `SHA2_256` | XMSS-SHA2_*_256 family — RFC 8391 (Aug 2018) signature format. See "Standards alignment" below for the relationship to SP 800-208. |
-| `SHAKE_256` | XMSS-SHAKE_*_256 family — RFC 8391 (Aug 2018) signature format. See "Standards alignment" below for the relationship to SP 800-208. |
-| `SHAKE_128` | **QRL-specific extension, retained for legacy compatibility from QRL's pre-standardisation XMSS implementation.** Not part of NIST SP 800-208. With a 32-byte output it offers approximately 64-bit quantum security under a Grover-style attack — theoretically reduced relative to SHAKE_256 / SHA2_256 (~128-bit quantum). **Not recommended for new wallets.** Existing v1 mainnet addresses minted under SHAKE_128 must continue to be parseable, verifiable and signable, which is the only reason this option survives. |
+| `SHAKE_128` | SHAKE128 with a 32-byte output: the hash of the RFC 8391 (Aug 2018) XMSS-SHAKE_*_256 family, where "256" is the output length in bits. **Retained for legacy compatibility from QRL's pre-standardisation XMSS implementation.** Not part of NIST SP 800-208. With a 32-byte output it offers approximately 64-bit quantum security under a Grover-style attack — theoretically reduced relative to SHAKE_256 / SHA2_256 (~128-bit quantum). **Not recommended for new wallets.** Existing v1 mainnet addresses minted under SHAKE_128 must continue to be parseable, verifiable and signable, which is the only reason this option survives. |
+| `SHAKE_256` | SHAKE256 with a 32-byte output. RFC 8391 has no parameter set for this combination (it uses SHAKE256 only for its 64-byte sets). SP 800-208 later added a 32-byte SHAKE256 family; see "Standards alignment" below for why this library does not follow SP 800-208 key generation. |
 
-Signatures produced by go-qrllib for the **XMSS-SHA2_10_256** parameter
-set match the RFC 8391 (August 2018) signature format and verify under
-the reference implementation (see `.github/cross-verify/README.md`).
+Signatures produced by go-qrllib for the **XMSS-SHA2_10_256** and
+**XMSS-SHAKE_10_256** parameter sets match the RFC 8391 (August 2018)
+signature format and verify under the reference implementation, and
+the reverse (see `.github/cross-verify/README.md`). The
+`crypto/xmss/rfc8391` sub-package that the check runs through maps the
+RFC's OIDs 1–3 to `SHA2_256` and 7–9 to `SHAKE_128`, and requires a
+signature to have the length the OID's tree height fixes. It is a CI
+bridge: QRL addresses are verified through `crypto/xmss` and the QRL
+descriptor, not through it.
 The keypair-derivation surface diverges from the reference in two
 distinct ways:
 
@@ -374,11 +380,12 @@ when they return. This reduces the window for secret intermediates
 persisting in freed memory:
 
 - **ML-DSA-87 signing** (`cryptoSignSignatureInternal`): `key`, `rhoPrime`,
-  `s1`, `s2`, `t0`
+  `s1`, `s2`, `t0`, and the last attempt's mask `y` and response `z`
 - **ML-DSA-87 key generation** (`cryptoSignKeypair`): `key`, `rhoPrime`, `s1`,
   `s1hat`, `s2`, `t0`
 - **ML-DSA-87 hex-seed parsing** (`NewMLDSA87FromHexSeed`): the heap-allocated
-  `unsizedSeed` byte slice and the temporary fixed-size seed array
+  `unsizedSeed` byte slice (also when the input is malformed and only a
+  prefix was decoded) and the temporary fixed-size seed array
 - **ML-DSA-87 constructors** (`New`, `NewMLDSA87FromSeed`): the
   constructor-local `sk`/`seed` array copies are wiped once the returned
   instance owns them
@@ -486,7 +493,8 @@ The library distinguishes two failure classes:
   rest of the library is correct (e.g. an unrecognised `HashFunction` reaching
   the dispatch switch *after* the public constructor's validation guard, or
   `xmss/params.go`'s exact-match switch on the WOTS `w` reaching its default
-  for a value outside {4, 16, 256}). These
+  for a value outside {4, 16, 256}; the exported verifiers accept `w = 16`
+  only). These
   **panic with a clear message**; they exist as crash-early tripwires so that
   any future regression which bypasses an upstream guard fails loudly in tests
   rather than silently corrupting key material in production.
@@ -525,10 +533,23 @@ a nil parameter set, `ErrBufferTooSmall` for a short `pk`/`sk`,
 before anything is written. `NewWOTSParams` matches `w` exactly against
 {4, 16, 256} before it panics as an invariant tripwire; the exported callers
 that take a width from the caller (`VerifyWithCustomWOTSParamW`,
-`GetHeightFromSigSize`) check it first and return `false` or
-`ErrUnsupportedParameterSet`. The XMSS fuzzers pass
+`GetHeightFromSigSize`) accept `w = 16` only, the one width keys can be
+generated with, and return `false` or `ErrUnsupportedParameterSet` for any
+other. The XMSS fuzzers pass
 the hash-function and WOTS `w` selectors unmasked. Tests:
 `crypto/xmss/verify_preconditions_test.go`, `crypto/xmss/params_test.go`.
+
+XMSS size limits: slice lengths are checked at full width before the
+construction's 32-bit arithmetic sees them. `crypto/xmss.Verify`,
+`legacywallet/xmss.Verify` and `crypto/xmss/rfc8391.Verify` return `false`
+for a signature longer than `xmss.MaxSignatureSize` (3,140 bytes, the
+signature of a height-30 tree), and `crypto/xmss.Verify` returns `false` for
+a message longer than `xmss.MaxMessageSize` (2³² − 129 bytes). `XMSS.Sign`
+returns `ErrSigningFailed` wrapping `ErrMessageTooLong` for such a message
+and leaves the one-time index unchanged. `rfc8391.Verify` also returns
+`false` when the signature length is not the one fixed by the tree height of
+the public key's OID. Tests: `crypto/xmss/input_limits_test.go`,
+`TestVerify_SignatureLengthMustMatchOIDHeight`.
 
 Nil receivers (ML-DSA-87): methods on a nil `*MLDSA87` follow the same rule
 as nil arguments. `Sign`, `SignDeterministic` and `SignAttached` return

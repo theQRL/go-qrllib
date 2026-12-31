@@ -25,6 +25,8 @@ func FuzzXMSSVerify(f *testing.F) {
 func FuzzXMSSVerifyWithCustomWOTSParamW(f *testing.F) {
 	f.Add([]byte{}, []byte{}, []byte{}, uint8(0), uint32(16))
 	f.Add(make([]byte, 32), make([]byte, 2287), make([]byte, 64), uint8(1), uint32(16))
+	f.Add(make([]byte, 32), make([]byte, 2308), make([]byte, 64), uint8(0), uint32(4))
+	f.Add(make([]byte, 32), make([]byte, 2308), make([]byte, 64), uint8(2), uint32(256))
 
 	f.Fuzz(func(t *testing.T, message, signature, pk []byte, hashFuncByte uint8, wotsParamW uint32) {
 		// Deliberately unmasked on both selectors: VerifyWithCustomWOTSParamW

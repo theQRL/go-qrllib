@@ -9,8 +9,9 @@ import (
 // HashFunction selects the underlying hash primitive used by the XMSS
 // construction. The supported values reflect QRL's pre-standardisation
 // XMSS implementation rather than the parameter sets formalised later
-// in NIST SP 800-208 — see the SHAKE_128 note below for the specific
-// non-standard case that is retained for legacy compatibility.
+// in NIST SP 800-208 — see the SHAKE_128 note below for the option
+// that SP 800-208 does not approve and that is retained for legacy
+// compatibility. All three produce 32-byte outputs.
 type HashFunction uint8
 
 const (
@@ -19,8 +20,10 @@ const (
 	// "Standards alignment" for the relationship to NIST SP 800-208.
 	SHA2_256 HashFunction = iota
 
-	// SHAKE_128 is a QRL-specific extension retained for legacy address
-	// compatibility from QRL's pre-standardisation XMSS implementation.
+	// SHAKE_128 — SHAKE128 with a 32-byte output, retained for legacy
+	// address compatibility from QRL's pre-standardisation XMSS
+	// implementation. It is the hash of the RFC 8391 XMSS-SHAKE_*_256
+	// family (the "256" in that name is the output length in bits).
 	// It is NOT one of the parameter sets approved by NIST SP 800-208
 	// (which standardises only SHA2 and SHAKE_256 for XMSS) and is NOT
 	// recommended for new wallets: with a 32-byte output, SHAKE_128
@@ -36,9 +39,11 @@ const (
 	// See SECURITY.md for the parameter-set provenance summary.
 	SHAKE_128
 
-	// SHAKE_256 — XMSS-SHAKE_*_256 family. Signature format matches
-	// RFC 8391 (Aug 2018); see the package doc and SECURITY.md
-	// "Standards alignment" for the relationship to NIST SP 800-208.
+	// SHAKE_256 — SHAKE256 with a 32-byte output. RFC 8391 (Aug 2018)
+	// has no parameter set for this combination: it uses SHAKE256 only
+	// for its 64-byte sets. NIST SP 800-208 later added a 32-byte
+	// SHAKE256 family, whose key generation this package does not
+	// follow; see the package doc and SECURITY.md "Standards alignment".
 	SHAKE_256
 )
 

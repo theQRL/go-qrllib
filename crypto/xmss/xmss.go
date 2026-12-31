@@ -267,6 +267,11 @@ func (x *XMSS) SetIndex(newIndex uint32) error {
 // The caller MUST persist the updated index (via GetIndex) to durable storage
 // before using the returned signature. See the package documentation for details.
 func (x *XMSS) Sign(message []uint8) ([]uint8, error) {
+	// Checked before the index is touched, so a refused message does not
+	// consume a one-time key.
+	if uint64(len(message)) > MaxMessageSize {
+		return nil, fmt.Errorf("%w: %w", cryptoerrors.ErrSigningFailed, cryptoerrors.ErrMessageTooLong)
+	}
 	index := x.GetIndex()
 	if err := x.SetIndex(index); err != nil {
 		// Wrap rather than replace so callers can distinguish tree
@@ -308,10 +313,18 @@ func (x *XMSS) Zeroize() {
 	}
 }
 
+// Verify reports whether signature is a valid XMSS signature of message
+// under pk (root || pub_seed, 64 bytes), using hashFunction. The tree
+// height is taken from the signature length. It returns false, and never
+// panics, for any malformed input, including a signature longer than
+// [MaxSignatureSize] or a message longer than [MaxMessageSize].
 func Verify(hashFunction HashFunction, message, signature []uint8, pk []uint8) (result bool) {
 	return VerifyWithCustomWOTSParamW(hashFunction, message, signature, pk, WOTSParamW)
 }
 
+// VerifyWithCustomWOTSParamW is [Verify] with the Winternitz parameter
+// passed by the caller. It is kept for API compatibility: the only
+// supported value is [WOTSParamW] (16), and any other value returns false.
 func VerifyWithCustomWOTSParamW(hashFunction HashFunction, message, signature []uint8, pk []uint8, wotsParamW uint32) (result bool) {
 	// hashFunction is a public parameter and must be validated here: without
 	// this guard an invalid value reaches coreHash's invariant tripwire and
@@ -319,12 +332,17 @@ func VerifyWithCustomWOTSParamW(hashFunction HashFunction, message, signature []
 	if !hashFunction.IsValid() {
 		return false
 	}
-	// Validate wotsParamW before calling NewWOTSParams to avoid panic on unsupported values.
-	// Valid WOTS w values are powers of 2 where log2(w) ∈ {2, 4, 8}.
-	switch wotsParamW {
-	case 4, 16, 256:
-		// valid
-	default:
+	// w = 16 is the only supported Winternitz parameter: it is the only
+	// width keys can be generated with, and the only one QRL has used.
+	if wotsParamW != WOTSParamW {
+		return false
+	}
+	// Lengths are checked at full width before they are narrowed to the
+	// 32-bit sizes the construction works in.
+	if len(signature) > MaxSignatureSize {
+		return false
+	}
+	if uint64(len(message)) > MaxMessageSize {
 		return false
 	}
 	wotsParam := NewWOTSParams(WOTSParamN, wotsParamW)

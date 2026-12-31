@@ -177,7 +177,7 @@ func xmssFastSignMessage(hashFunction HashFunction, params *XMSSParams, sk []uin
 	err := hMsg(hashFunction, msgHash, message, hashKey, n)
 	if err != nil {
 		//coverage:ignore
-		//rationale: hashKey is always 3*n bytes (constructed above), so hMsg will not return an error
+		//rationale: hashKey is always 3*n bytes (constructed above) and the message length is checked by the exported caller, so hMsg will not return an error
 		return nil, err
 	}
 	sigMsgLen := uint32(0)
@@ -633,7 +633,7 @@ func wotsSign(hashFunction HashFunction, sig, msg, sk []uint8, params *WOTSParam
 		csum += params.w - 1 - uint32(baseW[i])
 	}
 
-	csum = csum << (8 - ((params.len2 * params.logW) % 8))
+	csum = csum << checksumShift(params)
 
 	len2Bytes := ((params.len2 * params.logW) + 7) / 8
 
@@ -707,7 +707,7 @@ func verifySig(hashFunction HashFunction, wotsParams *WOTSParams, msg, sigMsg, p
 	err := hMsg(hashFunction, msgHash, msg, hashKey, n)
 	if err != nil {
 		//coverage:ignore
-		//rationale: hashKey is always 3*n bytes (constructed above), so hMsg will not return an error
+		//rationale: hashKey is always 3*n bytes (constructed above) and the message length is checked by the exported caller, so hMsg will not return an error
 		return false
 	}
 	//-----------------------
@@ -802,7 +802,7 @@ func wotsPKFromSig(hashfunction HashFunction, pk, sig, msg []uint8, wotsParams *
 		cSum += XMSSWOTSW - 1 - uint32(baseW[i])
 	}
 
-	cSum = cSum << (8 - ((XMSSWOTSLEN2 * XMSSWOTSLOGW) % 8))
+	cSum = cSum << checksumShift(wotsParams)
 
 	misc.ToByteBigEndian(cSumBytes, cSum, ((XMSSWOTSLEN2*XMSSWOTSLOGW)+7)/8) // RFC 8391 requires big-endian encoding
 	calcBaseW(cSumBaseW, XMSSWOTSLEN2, cSumBytes, wotsParams)
@@ -815,6 +815,13 @@ func wotsPKFromSig(hashfunction HashFunction, pk, sig, msg []uint8, wotsParams *
 		offset := i * XMSSN
 		genChain(hashfunction, pk[offset:offset+XMSSN], sig[offset:offset+XMSSN], uint32(baseW[i]), XMSSWOTSW-1-uint32(baseW[i]), wotsParams, pubSeed, addr)
 	}
+}
+
+// checksumShift is the left shift that aligns the len2*logW checksum bits
+// to the top of the bytes they are serialised into. It is zero when those
+// bits already fill whole bytes.
+func checksumShift(params *WOTSParams) uint32 {
+	return (8 - (params.len2*params.logW)%8) % 8
 }
 
 func calcBaseW(output []uint8, outputLen uint32, input []uint8, params *WOTSParams) {
@@ -849,6 +856,11 @@ func hMsg(hashFunction HashFunction, out, in, key []uint8, n uint32) error {
 		//coverage:ignore
 		//rationale: All callers (xmssFastSignMessage, verifySig) construct hashKey as make([]uint8, 3*n)
 		return cryptoerrors.ErrInvalidLength
+	}
+	if uint64(len(in)) > MaxMessageSize {
+		//coverage:ignore
+		//rationale: XMSS.Sign and VerifyWithCustomWOTSParamW refuse a longer message before reaching here
+		return cryptoerrors.ErrMessageTooLong
 	}
 	coreHash(hashFunction, out, 2, key, uint32(len(key)), in, uint32(len(in)), n)
 	return nil
