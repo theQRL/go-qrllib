@@ -3,12 +3,16 @@
 //
 // # What this package is for
 //
-// QRL's [github.com/theQRL/go-qrllib/crypto/xmss] implementation is
-// signature-format compliant with RFC 8391 for the XMSS-SHA2_h_256 and
-// XMSS-SHAKE_256_h_256 parameter sets — signatures it produces verify
-// correctly under the reference implementation at
-// [github.com/XMSS/xmss-reference]. The cross-implementation
-// verification CI in `.github/cross-verify/` confirms this.
+// This package exists so that the cross-implementation verification CI
+// in `.github/cross-verify/` can check
+// [github.com/theQRL/go-qrllib/crypto/xmss] against the reference
+// implementation at [github.com/XMSS/xmss-reference] in both
+// directions. It is not how QRL addresses are verified: those use the
+// parent package and the QRL descriptor format.
+//
+// QRL's implementation is signature-format compliant with RFC 8391 for
+// the XMSS-SHA2_h_256 and XMSS-SHAKE_h_256 parameter sets — signatures
+// it produces verify correctly under the reference implementation.
 //
 // Two QRL-specific conventions, however, prevent the *opposite*
 // direction (reference → go-qrllib) from working out of the box:
@@ -52,12 +56,18 @@
 // implemented. Calling [NewKeyPair] / [UnmarshalPublicKey] with one
 // of those OIDs returns [ErrUnsupportedParameterSet].
 //
-// QRL's pre-standardisation SHAKE_128 hash variant is not part of
-// RFC 8391 and has no OID; this package will not produce or consume
-// SHAKE_128 keys. Use the parent [xmss] package directly for those.
+// RFC 8391 §5.3 defines the XMSS-SHAKE_h_256 sets over SHAKE128 with
+// a 32-byte output — the "256" is the output length in bits — so OIDs
+// 7, 8 and 9 map to [xmss.SHAKE_128]. [xmss.SHAKE_256] at a 32-byte
+// output has no RFC 8391 OID (the RFC uses SHAKE256 only for its
+// 64-byte sets); this package will not produce or consume SHAKE_256
+// keys. Use the parent [xmss] package directly for those.
+//
+// The OID also fixes the tree height. [Verify] rejects a signature
+// whose length is not the one that height gives.
 //
 // # Bidirectional cross-verify
 //
 // See `.github/cross-verify/` for the working bidirectional CI that
-// exercises this package.
+// exercises this package, for XMSS-SHA2_10_256 and XMSS-SHAKE_10_256.
 package rfc8391

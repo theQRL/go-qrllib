@@ -8,9 +8,8 @@ import (
 	"github.com/theQRL/go-qrllib/crypto/xmss"
 )
 
-// ParameterSet identifies one of the RFC 8391 / NIST SP 800-208
-// parameter sets by its 32-bit OID. The numeric values are defined in
-// RFC 8391 §5.3.
+// ParameterSet identifies an RFC 8391 XMSS parameter set (§5.3) by its
+// 32-bit OID (§8, Table 7).
 type ParameterSet uint32
 
 const (
@@ -72,7 +71,8 @@ func (p ParameterSet) HashFunction() (xmss.HashFunction, error) {
 	case XMSS_SHA2_10_256, XMSS_SHA2_16_256, XMSS_SHA2_20_256:
 		return xmss.SHA2_256, nil
 	case XMSS_SHAKE_10_256, XMSS_SHAKE_16_256, XMSS_SHAKE_20_256:
-		return xmss.SHAKE_256, nil
+		// RFC 8391 §5.3: the 32-byte SHAKE sets use SHAKE128.
+		return xmss.SHAKE_128, nil
 	default:
 		return 0, fmt.Errorf("%w: 0x%08x", ErrUnsupportedParameterSet, uint32(p))
 	}
@@ -112,7 +112,7 @@ func inferParameterSet(hf xmss.HashFunction, h xmss.Height) (ParameterSet, error
 		case 20:
 			return XMSS_SHA2_20_256, nil
 		}
-	case xmss.SHAKE_256:
+	case xmss.SHAKE_128:
 		switch h {
 		case 10:
 			return XMSS_SHAKE_10_256, nil
@@ -164,8 +164,9 @@ func NewKeyPair(p ParameterSet, expandedSeed *[ExpandedSeedSize]uint8) (*xmss.XM
 //
 // The tree's hash function and height are mapped to the corresponding
 // RFC 8391 OID; trees that don't fit one of the supported
-// parameter sets (e.g. SHAKE_128 trees, or odd-numbered heights) get
-// rejected with [ErrUnsupportedParameterSet].
+// parameter sets (SHAKE_256 trees, which have no RFC 8391 OID at a
+// 32-byte output, or heights other than 10, 16 and 20) get rejected
+// with [ErrUnsupportedParameterSet].
 func MarshalPublicKey(x *xmss.XMSS) ([]byte, error) {
 	p, err := inferParameterSet(x.GetHashFunction(), x.GetHeight())
 	if err != nil {
@@ -204,7 +205,8 @@ func UnmarshalPublicKey(rfcPK []byte) (p ParameterSet, root, pubSeed [32]byte, e
 // Verify checks an RFC-format signature against a message and an
 // RFC-format public key. It is a thin wrapper over [xmss.Verify] that
 // extracts the root and pub_seed from the RFC public-key bytes and
-// looks up the hash function from the OID.
+// looks up the hash function and tree height from the OID. A signature
+// whose length is not the one the OID's height fixes does not verify.
 //
 // The signature byte layout is identical between RFC 8391 and QRL's
 // xmss package, so signatures produced by this package's [NewKeyPair]
@@ -220,6 +222,24 @@ func Verify(message, signature, rfcPK []byte) (bool, error) {
 		//rationale: UnmarshalPublicKey returns ErrUnsupportedParameterSet
 		//for any p that HashFunction would reject, so this branch is unreachable.
 		return false, err
+	}
+
+	height, err := p.Height()
+	if err != nil {
+		//coverage:ignore
+		//rationale: as for HashFunction above, UnmarshalPublicKey has already rejected any p without a height.
+		return false, err
+	}
+	// The OID fixes the tree height and so the signature length; xmss.Verify
+	// alone would take the height from whatever length it is given.
+	if len(signature) > xmss.MaxSignatureSize {
+		return false, nil
+	}
+	// A length that is not a signature length at any height is a failed
+	// verification, not an error: sigHeight stays 0, which no OID declares.
+	sigHeight, _ := xmss.GetHeightFromSigSize(uint32(len(signature)), xmss.WOTSParamW)
+	if sigHeight != height {
+		return false, nil
 	}
 
 	// xmss.Verify expects the root || pub_seed concatenation as its pk argument.

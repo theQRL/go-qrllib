@@ -474,11 +474,12 @@ To run them locally, see [`.github/acvp/README.md`](.github/acvp/README.md).
   launch. It is **not intended as a general RFC-compliant XMSS implementation**;
   its role here is to keep v1 mainnet addresses parseable, verifiable, and
   signable during the v1 → v2 migration. Where parameter-set choices happen to
-  overlap with RFC 8391 (XMSS-SHA2_10_256 and XMSS-SHAKE_256_10_256), signatures
+  overlap with RFC 8391 (XMSS-SHA2_h_256, and XMSS-SHAKE_h_256, which is
+  `SHAKE_128` here, at heights 10, 16 and 20), signatures
   produced by go-qrllib verify under the RFC 8391 reference implementation, and
   reference signatures verify under go-qrllib via the
   [`crypto/xmss/rfc8391`](crypto/xmss/rfc8391/) sub-package. This is exercised
-  bidirectionally in CI by
+  bidirectionally in CI, for XMSS-SHA2_10_256 and XMSS-SHAKE_10_256, by
   [`.github/cross-verify/`](.github/cross-verify/README.md),
   pinned to the original RFC 8391 reference. The library does not track later
   standards updates such as NIST SP 800-208 (October 2020), which refined
@@ -486,8 +487,9 @@ To run them locally, see [`.github/acvp/README.md`](.github/acvp/README.md).
   change the keypair derived from any given seed and break compatibility with
   existing v1 mainnet addresses, so it is intentionally not applied here. New
   signature issuance on QRL uses **ML-DSA-87 (FIPS 204)**.
-  **`SHAKE_128`** is a pre-standardisation QRL-specific hash variant, retained
-  for v1 mainnet address compatibility only. See
+  **`SHAKE_128`** (SHAKE128 with a 32-byte output) is not approved by
+  NIST SP 800-208 and is retained for v1 mainnet address compatibility only;
+  **`SHAKE_256`** with a 32-byte output is not an RFC 8391 parameter set. See
   [SECURITY.md](SECURITY.md#parameter-set-provenance) for the full provenance
   discussion.
 - **ML-KEM-1024**: FIPS 203 (Module-Lattice-Based Key-Encapsulation Mechanism).

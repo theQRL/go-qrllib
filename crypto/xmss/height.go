@@ -49,13 +49,14 @@ func (h Height) IsValid() bool {
 }
 
 // GetHeightFromSigSize calculates the tree height from a signature size.
-// Returns an error if the signature size is invalid or wotsParamW is not one
-// of the supported widths 4, 16 and 256; the width is a caller-supplied value
+// Returns an error if the signature size is invalid or wotsParamW is not
+// the supported width, WOTSParamW (16); the width is a caller-supplied value
 // and must not reach the NewWOTSParams tripwire.
+//
+// sigSize is a uint32: a caller holding a slice must check that its length
+// is at most MaxSignatureSize before converting it.
 func GetHeightFromSigSize(sigSize, wotsParamW uint32) (Height, error) {
-	switch wotsParamW {
-	case 4, 16, 256:
-	default:
+	if wotsParamW != WOTSParamW {
 		return 0, cryptoerrors.ErrUnsupportedParameterSet
 	}
 	wotsParam := NewWOTSParams(WOTSParamN, wotsParamW)

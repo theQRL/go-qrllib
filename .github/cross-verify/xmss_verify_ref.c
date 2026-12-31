@@ -10,6 +10,10 @@
  * go-qrllib sig format: [idx(4) | r(32) | WOTS_SIG(2144) | AUTH(h*32)] = 2500 bytes for h=10
  * Reference sig format: Same (no OID in signature)
  *
+ * Usage: xmss_verify [sha2|shake]
+ *   sha2  (default) XMSS-SHA2_10_256,  OID 0x00000001
+ *   shake           XMSS-SHAKE_10_256, OID 0x00000007 (SHAKE128, n = 32)
+ *
  * Compile: gcc -I. -o xmss_verify xmss_verify_ref.c -L. -lxmss -lcrypto
  */
 #include <stdio.h>
@@ -19,14 +23,27 @@
 #include "params.h"
 #include "xmss.h"
 
-/* XMSS-SHA2_10_256 parameters */
-#define XMSS_SHA2_10_256_OID 0x00000001
+/* XMSS-SHA2_10_256 and XMSS-SHAKE_10_256 share these sizes */
+#define XMSS_SHA2_10_256_OID  0x00000001
+#define XMSS_SHAKE_10_256_OID 0x00000007
 #define PARAM_N 32
 #define PARAM_HEIGHT 10
 #define REF_PK_BYTES (4 + 2*PARAM_N)  /* OID + root + pub_seed = 68 */
 #define REF_SIG_BYTES (4 + PARAM_N + 67*PARAM_N + PARAM_HEIGHT*PARAM_N) /* 2500 */
 
-int main() {
+int main(int argc, char **argv) {
+    const char *name = "XMSS-SHA2_10_256";
+    uint32_t oid = XMSS_SHA2_10_256_OID;
+    if (argc > 1) {
+        if (strcmp(argv[1], "shake") == 0) {
+            name = "XMSS-SHAKE_10_256";
+            oid = XMSS_SHAKE_10_256_OID;
+        } else if (strcmp(argv[1], "sha2") != 0) {
+            printf("unknown parameter set %s (want sha2 or shake)\n", argv[1]);
+            return 1;
+        }
+    }
+
     uint8_t goqrllib_pk[64];     /* go-qrllib pk: root || pub_seed */
     uint8_t ref_pk[REF_PK_BYTES];  /* reference pk: OID || root || pub_seed */
     uint8_t sig[REF_SIG_BYTES];
@@ -58,14 +75,14 @@ int main() {
     fclose(f);
 
     /* Construct reference pk: [OID || root || pub_seed] */
-    /* OID for XMSS-SHA2_10_256 is 0x00000001 (big-endian) */
-    ref_pk[0] = 0x00;
-    ref_pk[1] = 0x00;
-    ref_pk[2] = 0x00;
-    ref_pk[3] = 0x01;
+    /* The OID is big-endian */
+    ref_pk[0] = (uint8_t)(oid >> 24);
+    ref_pk[1] = (uint8_t)(oid >> 16);
+    ref_pk[2] = (uint8_t)(oid >> 8);
+    ref_pk[3] = (uint8_t)oid;
     memcpy(ref_pk + 4, goqrllib_pk, 64);  /* root || pub_seed */
 
-    printf("XMSS reference (XMSS-SHA2_10_256) verifier:\n");
+    printf("XMSS reference (%s) verifier:\n", name);
     printf("  PK size (go-qrllib):  64 bytes\n");
     printf("  PK size (reference):  %d bytes\n", REF_PK_BYTES);
     printf("  Sig size: %zu bytes (expected %d)\n", siglen, REF_SIG_BYTES);

@@ -2,6 +2,9 @@ package rfc8391
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -60,9 +63,9 @@ func TestParameterSet_HeightAndHashFunction(t *testing.T) {
 		{XMSS_SHA2_10_256, 10, xmss.SHA2_256},
 		{XMSS_SHA2_16_256, 16, xmss.SHA2_256},
 		{XMSS_SHA2_20_256, 20, xmss.SHA2_256},
-		{XMSS_SHAKE_10_256, 10, xmss.SHAKE_256},
-		{XMSS_SHAKE_16_256, 16, xmss.SHAKE_256},
-		{XMSS_SHAKE_20_256, 20, xmss.SHAKE_256},
+		{XMSS_SHAKE_10_256, 10, xmss.SHAKE_128},
+		{XMSS_SHAKE_16_256, 16, xmss.SHAKE_128},
+		{XMSS_SHAKE_20_256, 20, xmss.SHAKE_128},
 	}
 	for _, c := range cases {
 		t.Run(c.p.String(), func(t *testing.T) {
@@ -107,9 +110,9 @@ func TestInferParameterSet_AllSupportedCombinations(t *testing.T) {
 		{xmss.SHA2_256, 10, XMSS_SHA2_10_256},
 		{xmss.SHA2_256, 16, XMSS_SHA2_16_256},
 		{xmss.SHA2_256, 20, XMSS_SHA2_20_256},
-		{xmss.SHAKE_256, 10, XMSS_SHAKE_10_256},
-		{xmss.SHAKE_256, 16, XMSS_SHAKE_16_256},
-		{xmss.SHAKE_256, 20, XMSS_SHAKE_20_256},
+		{xmss.SHAKE_128, 10, XMSS_SHAKE_10_256},
+		{xmss.SHAKE_128, 16, XMSS_SHAKE_16_256},
+		{xmss.SHAKE_128, 20, XMSS_SHAKE_20_256},
 	}
 	for _, c := range cases {
 		t.Run(c.want.String(), func(t *testing.T) {
@@ -130,10 +133,12 @@ func TestInferParameterSet_RejectsUnsupportedCombinations(t *testing.T) {
 		hf   xmss.HashFunction
 		h    uint8
 	}{
-		{"SHAKE_128_h10", xmss.SHAKE_128, 10},
+		{"SHAKE_256_h10", xmss.SHAKE_256, 10},
+		{"SHAKE_256_h16", xmss.SHAKE_256, 16},
+		{"SHAKE_256_h20", xmss.SHAKE_256, 20},
 		{"SHA2_256_h12", xmss.SHA2_256, 12}, // valid h but no RFC OID
 		{"SHA2_256_h8", xmss.SHA2_256, 8},
-		{"SHAKE_256_h14", xmss.SHAKE_256, 14},
+		{"SHAKE_128_h14", xmss.SHAKE_128, 14},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -380,20 +385,56 @@ func TestUnmarshalPublicKey_RejectsUnsupportedOID(t *testing.T) {
 	}
 }
 
-// TestMarshalPublicKey_RejectsNonRFCParameterSet asserts that a tree
-// constructed with the legacy QRL-only SHAKE_128 hash function (which
-// has no RFC 8391 OID) cannot be marshalled to RFC format. This is
-// the contract that prevents callers from accidentally using
-// SHAKE_128 keys in cross-implementation contexts.
+// TestSHAKE10Reference checks independent outputs so a matching mistake
+// in key generation, export and verification cannot pass a round trip.
+// Reproduce with .github/cross-verify/xmss_sign_ref.c using OID 7 and
+// XMSS/xmss-reference at 7793c40. The digest pins the 2500-byte signature.
+func TestSHAKE10Reference(t *testing.T) {
+	const wantPK = "00000007239707cbfbdf80606fbd1ae773a4b2068c5d2e5eb4c13dd8a0bb70413528d141" +
+		"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+	const wantSigHash = "0f640d3845faa756dab31f7d92ef9b0390ef77627e5883c4b9f130b24e4c6d5e"
+
+	var seed [ExpandedSeedSize]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	tree, err := NewKeyPair(XMSS_SHAKE_10_256, &seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Zeroize()
+	pk, err := MarshalPublicKey(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hex.EncodeToString(pk) != wantPK {
+		t.Errorf("reference public key mismatch: got %x, want %s", pk, wantPK)
+	}
+
+	msg := []byte("XMSS reference -> go-qrllib bidirectional verification")
+	sig, err := tree.Sign(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(sig)
+	if hex.EncodeToString(digest[:]) != wantSigHash {
+		t.Errorf("reference signature digest mismatch: got %x, want %s", digest, wantSigHash)
+	}
+	if ok, err := Verify(msg, sig, pk); err != nil || !ok {
+		t.Fatalf("Verify = %v, %v, want true, nil", ok, err)
+	}
+}
+
+// SHAKE256 with a 32-byte output has no matching OID in RFC 8391.
 func TestMarshalPublicKey_RejectsNonRFCParameterSet(t *testing.T) {
 	seed := bytes.Repeat([]byte{0x42}, 48)
 	h, _ := xmss.ToHeight(10)
-	tree, err := xmss.InitializeTree(h, xmss.SHAKE_128, seed)
+	tree, err := xmss.InitializeTree(h, xmss.SHAKE_256, seed)
 	if err != nil {
-		t.Fatalf("InitializeTree(SHAKE_128): %v", err)
+		t.Fatalf("InitializeTree(SHAKE_256): %v", err)
 	}
 	if _, err := MarshalPublicKey(tree); !errors.Is(err, ErrUnsupportedParameterSet) {
-		t.Errorf("MarshalPublicKey(SHAKE_128 tree) = %v; want ErrUnsupportedParameterSet", err)
+		t.Errorf("MarshalPublicKey(SHAKE_256 tree) = %v; want ErrUnsupportedParameterSet", err)
 	}
 }
 
@@ -464,4 +505,44 @@ func itoa(u int) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
+}
+
+// TestVerify_SignatureLengthMustMatchOIDHeight asserts that the height an
+// OID declares is enforced: a signature from a tree of one height does not
+// verify under a public key labelled with another.
+func TestVerify_SignatureLengthMustMatchOIDHeight(t *testing.T) {
+	var seed [ExpandedSeedSize]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	tree, err := NewKeyPair(XMSS_SHA2_10_256, &seed)
+	if err != nil {
+		t.Fatalf("NewKeyPair: %v", err)
+	}
+	defer tree.Zeroize()
+	msg := []byte("height binding")
+	sig, err := tree.Sign(msg)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	pk, err := MarshalPublicKey(tree)
+	if err != nil {
+		t.Fatalf("MarshalPublicKey: %v", err)
+	}
+
+	if ok, err := Verify(msg, sig, pk); err != nil || !ok {
+		t.Fatalf("Verify under the tree's own OID = %v, %v; want true, nil", ok, err)
+	}
+	for _, other := range []ParameterSet{XMSS_SHA2_16_256, XMSS_SHA2_20_256} {
+		relabelled := bytes.Clone(pk)
+		binary.BigEndian.PutUint32(relabelled[:4], uint32(other))
+		if ok, err := Verify(msg, sig, relabelled); err != nil || ok {
+			t.Errorf("Verify(height-10 signature, %s key) = %v, %v; want false, nil", other, ok, err)
+		}
+	}
+	for _, n := range []int{0, 1, len(sig) - 32, len(sig) + 32, xmss.MaxSignatureSize + 1} {
+		if ok, err := Verify(msg, make([]byte, n), pk); err != nil || ok {
+			t.Errorf("Verify(%d-byte signature) = %v, %v; want false, nil", n, ok, err)
+		}
+	}
 }

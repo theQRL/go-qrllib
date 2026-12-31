@@ -3,6 +3,7 @@ package xmss
 import (
 	"encoding/hex"
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/theQRL/go-qrllib/common"
@@ -537,5 +538,31 @@ func TestLegacyQRLDescriptorFromExtendedPK(t *testing.T) {
 
 	if desc.GetHeight() != 4 {
 		t.Errorf("height mismatch: got %d, want 4", desc.GetHeight())
+	}
+}
+
+func TestVerify_SignatureLengthLimit(t *testing.T) {
+	wallet := newTestXMSSWallet(t, 4)
+	message := []byte("test message")
+	sig, err := wallet.Sign(message)
+	if err != nil {
+		t.Fatalf("Sign failed: %v", err)
+	}
+	pk := wallet.GetPK()
+
+	over := make([]byte, xmsscrypto.MaxSignatureSize+1)
+	copy(over, sig)
+	if Verify(message, over, pk) {
+		t.Error("expected verification to fail for a signature of MaxSignatureSize+1 bytes")
+	}
+
+	if testing.Short() || strconv.IntSize < 64 {
+		t.Skip("allocates more than 4 GiB of address space")
+	}
+	// A length that is the valid signature's length modulo 2^32.
+	huge := make([]byte, uint64(1)<<32+uint64(len(sig)))
+	copy(huge, sig)
+	if Verify(message, huge, pk) {
+		t.Error("expected verification to fail for a valid signature followed by 4 GiB")
 	}
 }

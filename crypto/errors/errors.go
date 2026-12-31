@@ -69,4 +69,5 @@ var (
 var (
 	ErrBufferTooSmall = errors.New("buffer too small")
 	ErrInvalidLength  = errors.New("invalid length")
+	ErrMessageTooLong = errors.New("message too long")
 )

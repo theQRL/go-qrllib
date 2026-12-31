@@ -39,10 +39,14 @@ additionally cross-verified against the Go standard library's FIPS 203-validated
   decoding (see [NIST PQC Forum
   discussion](https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/88tuvtb7nN4/m/DA1QCoJWBAAJ))
 
-### XMSS (SHA2_10_256) - Bidirectional via the rfc8391 sub-package
+### XMSS (SHA2_10_256 and SHAKE_10_256) - Bidirectional via the rfc8391 sub-package
 
 - Reference: <https://github.com/XMSS/xmss-reference> @ commit `7793c40`
-- Parameters: XMSS-SHA2_10_256 (OID 0x00000001), height=10, n=32, w=16
+- Parameters: XMSS-SHA2_10_256 (OID 0x00000001) and XMSS-SHAKE_10_256
+  (OID 0x00000007), both height=10, n=32, w=16. RFC 8391 defines
+  XMSS-SHAKE_10_256 over SHAKE128 with a 32-byte output, which is
+  `xmss.SHAKE_128` in go-qrllib. Each harness program takes the set as
+  its one argument, `sha2` (the default) or `shake`, and CI runs both.
 - Tests **bidirectional** verification using the
   [`crypto/xmss/rfc8391`](../../crypto/xmss/rfc8391/) sub-package on the
   go-qrllib side.
@@ -247,19 +251,21 @@ gcc -DPARAMS=sphincs-shake-256s -DTHASH=robust -I. -O2 -o /tmp/verify \
     fors.c sign.c hash_shake.c thash_shake_robust.c fips202.c randombytes.c
 /tmp/verify
 
-# XMSS (SHA2_10_256) - bidirectional, pinned to pre-SP-800-208 RFC 8391
+# XMSS - bidirectional, pinned to pre-SP-800-208 RFC 8391.
+# SET=sha2 is XMSS-SHA2_10_256; SET=shake is XMSS-SHAKE_10_256.
+SET=sha2
 git clone https://github.com/XMSS/xmss-reference.git /tmp/xmss-ref
 cd /tmp/xmss-ref && git checkout 7793c40   # see "Pin rationale" above
 
 # Forward direction: go-qrllib signs, reference verifies.
 cd /path/to/go-qrllib
-go run .github/cross-verify/xmss_sign.go
+go run .github/cross-verify/xmss_sign.go "$SET"
 cd /tmp/xmss-ref
 gcc -Wall -O2 -I. -o /tmp/verify \
     /path/to/go-qrllib/.github/cross-verify/xmss_verify_ref.c \
     params.c hash.c fips202.c hash_address.c randombytes.c wots.c \
     xmss.c xmss_core.c xmss_commons.c utils.c -lcrypto
-/tmp/verify
+/tmp/verify "$SET"
 
 # Reverse direction: reference signs (with deterministic seed), go-qrllib
 # (via rfc8391) verifies. Note: randombytes.c is OMITTED from the link:
@@ -271,7 +277,7 @@ gcc -Wall -O2 -I. -o /tmp/sign_ref \
     /path/to/go-qrllib/.github/cross-verify/xmss_sign_ref.c \
     params.c hash.c fips202.c hash_address.c wots.c \
     xmss.c xmss_core.c xmss_commons.c utils.c -lcrypto
-/tmp/sign_ref
+/tmp/sign_ref "$SET"
 cd /path/to/go-qrllib
-go run .github/cross-verify/xmss_verify.go
+go run .github/cross-verify/xmss_verify.go "$SET"
 ```

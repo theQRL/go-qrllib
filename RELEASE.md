@@ -122,11 +122,39 @@ also be reflected in the commit message that introduces it (with a
 `BREAKING CHANGE:` footer where appropriate so semantic-release picks
 it up).
 
+### XMSS input limits and the RFC 8391 SHAKE OIDs
+
+None of these changes the result of verifying or producing a QRL v1
+signature (`w = 16`, any supported height and hash function).
+
+- **`crypto/xmss/rfc8391` maps OIDs 7, 8 and 9 to `SHAKE_128`.**
+  RFC 8391 §5.3 defines XMSS-SHAKE_10/16/20_256 over SHAKE128 with a
+  32-byte output; earlier versions used `SHAKE_256`. `NewKeyPair` with
+  one of these OIDs now derives a different key from the same expanded
+  seed, `MarshalPublicKey` exports `SHAKE_128` trees under them and
+  returns `ErrUnsupportedParameterSet` for `SHAKE_256` trees, and
+  `Verify` accepts signatures from the RFC reference implementation.
+  The SHA-2 OIDs (1–3) are unchanged. The sub-package is a bridge for
+  the cross-implementation CI, which now exercises XMSS-SHAKE_10_256
+  as well as XMSS-SHA2_10_256.
+- **`rfc8391.Verify` enforces the OID's tree height.** A signature whose
+  length is not the one the height fixes returns `false`.
+- **`w = 16` is the only Winternitz parameter accepted.**
+  `xmss.VerifyWithCustomWOTSParamW` returns `false`, and
+  `xmss.GetHeightFromSigSize` returns `ErrUnsupportedParameterSet`, for
+  any other value, including 4 and 256. No key could be generated at
+  those widths.
+- **Size limits.** The verifiers return `false` for a signature longer
+  than `xmss.MaxSignatureSize` or a message longer than
+  `xmss.MaxMessageSize` (2³² − 129 bytes); `XMSS.Sign` returns
+  `ErrSigningFailed` wrapping the new `ErrMessageTooLong` for such a
+  message without consuming a one-time index.
+
 ### ML-DSA-87 signing is now hedged by default
 
 Public ML-DSA-87 signing — `MLDSA87.Sign`, `MLDSA87.SignAttached`,
 `wallet/ml_dsa_87.Wallet.Sign`, and `crypto.Signer`-style
-`CryptoSigner.Sign` — is now **always hedged** as per FIPS 204 (the
+`CryptoSigner.Sign` — is now **hedged by default** as per FIPS 204 (the
 recommended mode). Each call mixes fresh `crypto/rand` randomness into
 the per-signature `RND_BYTES` value, so two calls with the same
 `(key, ctx, message)` now produce **distinct** signatures. Both still
