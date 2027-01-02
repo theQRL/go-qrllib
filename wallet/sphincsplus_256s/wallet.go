@@ -20,9 +20,8 @@ import (
 // SLH-DSA (FIPS 205) adoption, but it is not a valid production common wallet
 // type today (see
 // [github.com/theQRL/go-qrllib/wallet/common/wallettype.WalletType.IsValid]).
-// Until SLH-DSA activation, public wallet constructors return
-// [common.ErrWalletTypeNotIssuable] and Verify returns false, regardless
-// of the underlying primitive being functional.
+// Until SLH-DSA activation, the constructors and [GetSphincsPlus256sAddress]
+// return [common.ErrWalletTypeNotIssuable] and Verify returns false.
 //
 // Tests in this package (and other QRL test code that needs to exercise
 // the SPHINCS+ implementation end-to-end) enable the path via
@@ -59,9 +58,8 @@ func EnableExperimentalForTesting(enabled bool) bool {
 	return prev
 }
 
-// issuable reports whether wallet construction should proceed for
-// SPHINCSPLUS_256S today, combining the static type-level switch with
-// the in-package experimental flag.
+// issuable gates both wallet construction and address derivation, combining
+// the static type-level switch with the in-package experimental flag.
 func issuable() bool {
 	return experimental || wallettype.SPHINCSPLUS_256S.IsIssuable()
 }
@@ -90,12 +88,6 @@ func NewWallet() (*Wallet, error) {
 	return NewWalletFromSeed(seed)
 }
 
-func toSphincsPlus256sSeed(seed []byte) [sphincsplus_256s.CRYPTO_SEEDBYTES]uint8 {
-	var sphincsPlus256sSeed [sphincsplus_256s.CRYPTO_SEEDBYTES]uint8
-	copy(sphincsPlus256sSeed[:], seed)
-	return sphincsPlus256sSeed
-}
-
 func NewWalletFromSeed(seed common.Seed) (*Wallet, error) {
 	if !issuable() {
 		return nil, fmt.Errorf("%w: %s", common.ErrWalletTypeNotIssuable, wallettype.SPHINCSPLUS_256S)
@@ -106,7 +98,7 @@ func NewWalletFromSeed(seed common.Seed) (*Wallet, error) {
 		//rationale: descriptor uses hardcoded valid wallet type, cannot fail
 		return nil, fmt.Errorf("failed to create descriptor: %w", err)
 	}
-	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(sphincsplus_256s.CRYPTO_SEEDBYTES)))
+	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(seed.HashSHAKE256_96(desc.ToDescriptor()))
 	if err != nil {
 		//coverage:ignore
 		//rationale: keypair generation only fails if buffer sizes wrong, Go's type system guarantees correct sizes
@@ -151,7 +143,7 @@ func NewWalletFromExtendedSeed(extendedSeed common.ExtendedSeed) (*Wallet, error
 		return nil, fmt.Errorf(common.ErrExtendedSeedToSeed, wallettype.SPHINCSPLUS_256S, err)
 	}
 
-	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(sphincsplus_256s.CRYPTO_SEEDBYTES)))
+	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(seed.HashSHAKE256_96(desc.ToDescriptor()))
 	if err != nil {
 		//coverage:ignore
 		return nil, err

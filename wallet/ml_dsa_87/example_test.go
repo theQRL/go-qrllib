@@ -127,5 +127,5 @@ func ExampleWallet_SignDeterministic() {
 	// Output:
 	// Identical: true
 	// Valid: true
-	// Prefix: c9b6a7ff67fe8017
+	// Prefix: 3a42ea7d5bdedb44
 }

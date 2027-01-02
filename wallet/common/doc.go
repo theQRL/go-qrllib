@@ -38,7 +38,8 @@
 // lowercase "q" prefix are rejected. Trimming hand-entered text is an
 // input-layer concern. For address generation:
 //
-//   - Use [GetAddress] for untrusted inputs (validates descriptor and pk length)
+//   - Use [GetAddress] for untrusted inputs. It validates the descriptor,
+//     public key length and ML-DSA-87 key strength.
 //   - Use [UnsafeGetAddress] only when the descriptor and public key have already
 //     been validated by the caller (wallet implementations rely on this fast-path).
 //
@@ -62,12 +63,20 @@
 //
 // # Seed Derivation
 //
-// QRL wallets use a common 48-byte seed that is derived differently for each
-// signature algorithm:
+// QRL wallets use a common 48-byte seed. Every wallet type derives its
+// key-generation seed by one rule, domain-separated by the wallet's full 3-byte
+// descriptor:
 //
-//   - ML-DSA-87:    SHA-256(seed) → 32 bytes
-//   - SPHINCS+-256s: SHAKE-256(seed) → 96 bytes
-//   - XMSS:         Direct use of seed bytes
+//	key_seed = SHAKE-256(descriptor || seed, n)
 //
-// This allows the same mnemonic to generate different wallet types.
+// The input is the 3 descriptor bytes followed by the 48 raw seed bytes (the
+// 51-byte extended seed), with no other prefix or separator:
+//
+//   - ML-DSA-87:     n = 32 ([Seed.HashSHAKE256_32])
+//   - SPHINCS+-256s (experimental): n = 96 ([Seed.HashSHAKE256_96])
+//
+// The descriptor is the one the wallet carries, the same bytes that feed the
+// address derivation and the signing context, so wallets that differ in any
+// descriptor byte derive unrelated keys from the same seed. Legacy XMSS
+// wallets (package legacywallet) use the seed bytes directly.
 package common

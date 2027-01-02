@@ -39,10 +39,15 @@
 //
 // # Seed Derivation
 //
-// The wallet uses a 48-byte common seed that is hashed with SHA-256 to produce
-// the 32-byte seed for ML-DSA-87 key generation:
+// The wallet uses a 48-byte common seed. The 32-byte seed for ML-DSA-87 key
+// generation is SHAKE-256 over the wallet's 3-byte descriptor followed by the
+// raw seed bytes, with no other prefix or separator:
 //
-//	Common Seed (48 bytes) → SHA-256 → ML-DSA-87 Seed (32 bytes) → Keypair
+//	SHAKE-256(Descriptor (3 bytes) || Common Seed (48 bytes)) → ML-DSA-87 Seed (32 bytes) → Keypair
+//
+// The descriptor is the one the wallet carries: the default descriptor for
+// [NewWalletFromSeed], the embedded one for [NewWalletFromExtendedSeed]. The
+// hash input is therefore the wallet's 51-byte extended seed.
 //
 // # Signing Mode
 //

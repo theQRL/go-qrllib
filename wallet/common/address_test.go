@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -21,28 +22,28 @@ var parityVectors = []struct {
 }{
 	{
 		name:        "ML-DSA-87 wallet 1",
-		lower:       "Qd5812f6cf4a0f645aa620cd57319a0ed649dd8f5519a9dde7770ae5b0e49e547985f35eb972a2a07041561aa39c65a3991478f9b1e6749e05277dcf58a9a8b72",
-		checksummed: "Qd5812F6Cf4a0f645aa620cd57319a0Ed649dd8f5519A9dde7770ae5b0E49e547985f35eB972A2a07041561aa39c65A3991478f9B1e6749e05277dcf58A9A8B72",
+		lower:       "Qb08ac5336f828984808066e492749479e6bfe7492c045dc615c753576dc55343f9c07b3f390eb0903d537860a455b9d79f5508ead1d15d1e6d7bff1abe3952cb",
+		checksummed: "Qb08ac5336F828984808066E492749479e6bFe7492C045dC615c753576dC55343f9c07B3F390eB0903d537860a455B9d79f5508EaD1d15d1E6d7bFF1Abe3952cB",
 	},
 	{
 		name:        "ML-DSA-87 wallet 2",
-		lower:       "Qbe95a82d87a6cb9c7ff4c64e0c15bb1dff20b1d77e6b571b28ad4736f2a2a3e5857e8c225d6d61399b15beef3b196936e490ed6e234374c4887cbbe86c13b1ba",
-		checksummed: "QBe95a82D87a6CB9c7Ff4C64e0C15BB1DFF20b1d77E6B571B28Ad4736f2a2A3E5857E8c225D6D61399B15BEeF3B196936E490ed6E234374C4887CBBe86C13b1BA",
+		lower:       "Q11a27e9a80339b5d7030772402edf07b7cccd8e9edde3e4df2bdc5ef6028138e1077e670466d0ed96b7d7a915db6302f944d496d6f0988202ecf69ff03c95fc3",
+		checksummed: "Q11a27E9A80339B5D7030772402Edf07b7cCcd8E9eddE3e4df2bdc5Ef6028138E1077E670466D0Ed96B7d7A915DB6302F944d496D6f0988202Ecf69FF03C95fC3",
 	},
 	{
 		name:        "ML-DSA-87 wallet 3",
-		lower:       "Q31f654037d4d7bce04e9522e4d346ab47a90686ef20a6c19916e68d3c77950f54babb7725ad48a3201c0acb74271e790730f9f39f9ce2e9ba1be9e41a763caf9",
-		checksummed: "Q31F654037D4d7BCE04E9522e4d346ab47a90686ef20A6c19916E68D3c77950f54bABB7725aD48A3201c0aCb74271E790730f9f39f9ce2e9Ba1BE9E41a763cAf9",
+		lower:       "Q287ad1fa569170380a436031f47d05bdca10a870a23d69405ae831367df7d2fd6da1868507b74fbac9fc30da7fba17a6fd3c8906fee2122a4dd08aace1497712",
+		checksummed: "Q287ad1fA569170380a436031f47D05BDca10A870a23d69405AE831367Df7D2FD6da1868507b74FBAc9fc30da7FBa17a6fd3c8906fEE2122a4Dd08aAcE1497712",
 	},
 	{
 		name:        "ML-DSA-87 wallet 4",
-		lower:       "Qafae844fa3be904799ccdb74e6f8b55d92f350df0b48605d1eaf4ffd63170d6c74a8db5f9f58309bec4cd18d500a8c6835ba53b886df50f962ec7dc98ec4e503",
-		checksummed: "QaFAE844Fa3bE904799cCdB74E6F8B55d92F350DF0B48605D1Eaf4ffd63170D6C74a8db5f9F58309bEc4cd18D500A8c6835BA53B886df50f962ec7DC98ec4e503",
+		lower:       "Q98ef915a137d45e0269e2a95eb68cf62fe467ed8710b4a45667bdebabe9a60770c0a2e1b91031065648cd65d33aaca3465c9e49091d2af5b9de4e01d4e06bd64",
+		checksummed: "Q98eF915A137d45e0269E2A95Eb68cF62fE467eD8710B4A45667Bdebabe9a60770c0A2e1b91031065648cd65d33aAcA3465c9E49091d2af5b9de4e01D4e06bD64",
 	},
 	{
 		name:        "ML-DSA-87 wallet 5",
-		lower:       "Q09a4e13536ec5ac05a1080522898bae3210d473a0a9e9a900bdc98361d1a9e8c2cc0652344bd35b0590b537a527cc68fa2893bc6100c1da713e5431eebafb150",
-		checksummed: "Q09A4E13536EC5aC05A1080522898bAE3210D473A0a9E9A900bDC98361D1A9e8C2cc0652344BD35B0590B537A527cc68fA2893bc6100c1dA713E5431EEbafb150",
+		lower:       "Q4663df6258c064fc20db7219bc20123f363bd99096f5ed8062e47918a48bd811993bdba47d2f0de8aae9a9a6d68521463de955fe6a320b7c8a148475897e10e2",
+		checksummed: "Q4663DF6258C064Fc20DB7219Bc20123f363bD99096F5eD8062E47918A48bD811993BDBa47D2F0DE8AAe9A9a6D68521463DE955fe6a320b7c8a148475897E10e2",
 	},
 	{
 		name:        "all-zero",
@@ -242,35 +243,43 @@ func TestStringToAddressAcceptsChecksummedAndUniformCase(t *testing.T) {
 	}
 }
 
-func TestIsValidAddressRejectsCaseFlipInChecksum(t *testing.T) {
-	v := parityVectors[0]
-	body := []byte(v.checksummed[1:])
-	// Flip the case of the first hex letter.
-	flipIdx := -1
-	for i, c := range body {
-		if (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
-			flipIdx = i
-			break
+func TestAddressRejectsChecksumMutations(t *testing.T) {
+	// The full wallet vector and both mutations are pinned by the specification.
+	suffix, ok := strings.CutPrefix(parityVectors[0].checksummed, "Qb08a")
+	if !ok {
+		t.Fatal("unexpected full wallet checksum prefix")
+	}
+	for _, prefix := range []string{"QB08a", "Qb18a"} {
+		corrupted := prefix + suffix
+		if IsValidAddress(corrupted) || IsValidChecksumAddress(corrupted) {
+			t.Errorf("accepted checksum mutation %s", prefix)
 		}
 	}
-	if flipIdx == -1 {
-		t.Fatal("parity vector must contain at least one hex letter")
-	}
-	if body[flipIdx] >= 'a' && body[flipIdx] <= 'f' {
-		body[flipIdx] -= 'a' - 'A'
-	} else {
-		body[flipIdx] += 'a' - 'A'
-	}
-	corrupted := "Q" + string(body)
-	if IsValidAddress(corrupted) {
-		t.Errorf("expected case-flipped checksum to be rejected, got accepted: %s", corrupted)
+}
+
+func TestAddressRejectsChecksumCaseFlip(t *testing.T) {
+	for _, v := range parityVectors {
+		body := []byte(v.checksummed[1:])
+		i := bytes.IndexAny(body, "abcdefABCDEF")
+		if i < 0 {
+			continue // Digit-only addresses have no checksum letters.
+		}
+		body[i] ^= 'a' ^ 'A'
+		corrupted := "Q" + string(body)
+		if IsValidChecksumAddress(corrupted) {
+			t.Errorf("%s: strict validator accepted a case flip", v.name)
+		}
+		// The permissive validator also accepts uniform-case hex.
+		if bytes.ContainsAny(body, "abcdef") && bytes.ContainsAny(body, "ABCDEF") && IsValidAddress(corrupted) {
+			t.Errorf("%s: permissive validator accepted a mixed-case checksum error", v.name)
+		}
 	}
 }
 
 func TestGetAddressMLDSA87(t *testing.T) {
 	descBytes := descriptor.GetDescriptorBytes(wallettype.ML_DSA_87, [2]byte{0x00, 0x00})
 	desc := descriptor.New(descBytes)
-	pk := make([]byte, MLDSA87PKSize)
+	pk := bytes.Repeat([]byte{0x42}, MLDSA87PKSize)
 
 	got, err := GetAddress(pk, desc)
 	if err != nil {

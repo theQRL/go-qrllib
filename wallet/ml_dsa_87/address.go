@@ -1,19 +1,9 @@
 package ml_dsa_87
 
-import (
-	"fmt"
+import "github.com/theQRL/go-qrllib/wallet/common"
 
-	"github.com/theQRL/go-qrllib/wallet/common"
-	"github.com/theQRL/go-qrllib/wallet/common/wallettype"
-)
-
-// GetMLDSA87Address derives the QRL address for pk under descriptor,
-// returning an error if descriptor is not a valid ML-DSA-87 descriptor.
-// See the package doc "Address Format" section.
+// GetMLDSA87Address derives the QRL address for pk, rejecting invalid
+// descriptors and weak public keys even if pk was built without [BytesToPK].
 func GetMLDSA87Address(pk PK, descriptor Descriptor) ([common.AddressSize]uint8, error) {
-	var address [common.AddressSize]uint8
-	if !descriptor.IsValid() {
-		return address, fmt.Errorf(common.ErrInvalidDescriptor, wallettype.ML_DSA_87)
-	}
-	return common.UnsafeGetAddress(pk[:], descriptor.ToDescriptor()), nil
+	return common.GetAddress(pk[:], descriptor.ToDescriptor())
 }

@@ -2,9 +2,12 @@ package common
 
 import (
 	"bytes"
+	"crypto/sha3"
 	"encoding/hex"
 	"strings"
 	"testing"
+
+	"github.com/theQRL/go-qrllib/wallet/common/descriptor"
 )
 
 func TestToSeed_Valid(t *testing.T) {
@@ -63,76 +66,69 @@ func TestSeed_ToBytes(t *testing.T) {
 	}
 }
 
-func TestSeed_HashSHA256(t *testing.T) {
+// Descriptors used by the seed-derivation tests: the default ML-DSA-87 and
+// SPHINCS+-256s wallet descriptors.
+var (
+	testMLDSA87Descriptor  = descriptor.Descriptor{1, 0, 0}
+	testSPHINCSDescriptor  = descriptor.Descriptor{0, 0, 0}
+	testSpecConformanceHex = "f29f58aff0b00de2844f7e20bd9eeaacc379150043beeb328335817512b29fbb7184da84a092f842b2a06d72a24a5d28"
+)
+
+func TestSeed_HashSHAKE256_FixedSizes(t *testing.T) {
 	var seed Seed
 	for i := range seed {
 		seed[i] = byte(i)
 	}
+	otherSeed := seed
+	otherSeed[0] ^= 1
 
-	hash1 := seed.HashSHA256()
-	hash2 := seed.HashSHA256()
+	// Vary each descriptor byte independently. The derivation helpers absorb
+	// all three bytes even for descriptors that wallet constructors reject.
+	for _, d := range []descriptor.Descriptor{
+		testMLDSA87Descriptor, testSPHINCSDescriptor, {1, 1, 0}, {1, 0, 1},
+	} {
+		input := append(d[:], seed[:]...)
+		got32 := seed.HashSHAKE256_32(d)
+		got96 := seed.HashSHAKE256_96(d)
+		if !bytes.Equal(got32[:], sha3.SumSHAKE256(input, 32)) {
+			t.Errorf("HashSHAKE256_32(%x) differs from the one-shot SHAKE256 output", d)
+		}
+		if !bytes.Equal(got96[:], sha3.SumSHAKE256(input, 96)) {
+			t.Errorf("HashSHAKE256_96(%x) differs from the one-shot SHAKE256 output", d)
+		}
 
-	// Deterministic
-	if hash1 != hash2 {
-		t.Error("SHA256 hash should be deterministic")
-	}
-
-	// Correct size
-	if len(hash1) != 32 {
-		t.Errorf("SHA256 hash size: got %d, want 32", len(hash1))
-	}
-
-	// Different seed produces different hash
-	var seed2 Seed
-	seed2[0] = 1
-	hash3 := seed2.HashSHA256()
-	if hash1 == hash3 {
-		t.Error("different seeds should produce different hashes")
-	}
-}
-
-func TestSeed_HashSHAKE256(t *testing.T) {
-	var seed Seed
-	for i := range seed {
-		seed[i] = byte(i)
-	}
-
-	// Test various output sizes
-	sizes := []uint32{16, 32, 64, 128}
-	for _, size := range sizes {
-		hash := seed.HashSHAKE256(size)
-		if uint32(len(hash)) != size {
-			t.Errorf("SHAKE256(%d) size: got %d, want %d", size, len(hash), size)
+		if got32 != seed.HashSHAKE256_32(d) || got96 != seed.HashSHAKE256_96(d) {
+			t.Errorf("derivation with descriptor %x was not deterministic", d)
+		}
+		if got32 == otherSeed.HashSHAKE256_32(d) || got96 == otherSeed.HashSHAKE256_96(d) {
+			t.Errorf("changing the seed had no effect with descriptor %x", d)
 		}
 	}
-
-	// Deterministic
-	hash1 := seed.HashSHAKE256(32)
-	hash2 := seed.HashSHAKE256(32)
-	if !bytes.Equal(hash1, hash2) {
-		t.Error("SHAKE256 hash should be deterministic")
-	}
-
-	// Different seed produces different hash
-	var seed2 Seed
-	seed2[0] = 1
-	hash3 := seed2.HashSHAKE256(32)
-	if bytes.Equal(hash1, hash3) {
-		t.Error("different seeds should produce different hashes")
-	}
 }
 
-func TestSeed_HashDivergence(t *testing.T) {
-	var seed Seed
-	for i := range seed {
-		seed[i] = byte(i)
+// TestSeed_HashSHAKE256_KnownAnswer pins SHAKE256(descriptor || seed, n) for
+// the spec conformance seed: 3 descriptor bytes, then the 48 raw seed bytes,
+// with no other prefix or separator. The expected values were computed
+// independently of this package with Python's
+// hashlib.shake_256(bytes.fromhex(descriptor + seed)).hexdigest(n).
+func TestSeed_HashSHAKE256_KnownAnswer(t *testing.T) {
+	seed, err := HexStrToSeed(testSpecConformanceHex)
+	if err != nil {
+		t.Fatalf("HexStrToSeed: %v", err)
 	}
 
-	sha256Hash := seed.HashSHA256()
-	shake256Hash := seed.HashSHAKE256(32)
+	// ML-DSA-87: descriptor 010000, n = 32.
+	const want32 = "6c5e4ee9d432d2a7b8bc8340f483df360228201964baa46d964b8f30032a4a1d"
+	got32 := seed.HashSHAKE256_32(testMLDSA87Descriptor)
+	if hex.EncodeToString(got32[:]) != want32 {
+		t.Errorf("HashSHAKE256_32(010000) = %x, want %s", got32, want32)
+	}
 
-	if bytes.Equal(sha256Hash[:], shake256Hash) {
-		t.Error("SHA256 and SHAKE256 should produce different hashes")
+	// SPHINCS+-256s: descriptor 000000, n = 96.
+	const want96 = "5546e229d5b1c49550665ddaa20cf22b4c3785e31b51fc4d90014dcc26f29bdf1fb04082b4826a418b8e6d311a971401311394a5bb67543c8fba31ce91cd675bdd5e9e6fa3e7e4d382c0cb4cb3d15ea080fd5ac09b424860366d0f79481d5b0e"
+	got96 := seed.HashSHAKE256_96(testSPHINCSDescriptor)
+	if hex.EncodeToString(got96[:]) != want96 {
+		t.Errorf("HashSHAKE256_96(000000) = %x, want %s", got96, want96)
 	}
 }
 

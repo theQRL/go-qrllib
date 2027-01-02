@@ -2,8 +2,11 @@ package wallet_test
 
 import (
 	"bytes"
+	"crypto/sha3"
 	"testing"
 
+	"github.com/theQRL/go-qrllib/crypto/ml_dsa_87"
+	"github.com/theQRL/go-qrllib/crypto/sphincsplus_256s"
 	"github.com/theQRL/go-qrllib/wallet/common"
 	"github.com/theQRL/go-qrllib/wallet/common/descriptor"
 	"github.com/theQRL/go-qrllib/wallet/common/wallettype"
@@ -11,10 +14,10 @@ import (
 	sphincs_wallet "github.com/theQRL/go-qrllib/wallet/sphincsplus_256s"
 )
 
-// TestSeedHashDivergence verifies that the same raw seed produces different
-// cryptographic keys for different algorithms due to different hash functions.
-// ML-DSA-87 uses SHA-256, SPHINCS+ uses SHAKE-256.
-func TestSeedHashDivergence(t *testing.T) {
+// TestSeedDerivationAcrossAlgorithms checks each wallet against a one-shot
+// SHAKE256 of the specified extended seed, independent of the wallet helpers.
+// Different output lengths alone would give the same first 32 bytes.
+func TestSeedDerivationAcrossAlgorithms(t *testing.T) {
 	// Create identical seed for both algorithms
 	var seed common.Seed
 	for i := range seed {
@@ -37,24 +40,38 @@ func TestSeedHashDivergence(t *testing.T) {
 		t.Error("raw seeds should be identical")
 	}
 
-	// Verify hash divergence produces different derived seeds
-	sha256Hash := seed.HashSHA256()
-	shake256Hash := seed.HashSHAKE256(32)
-
-	if bytes.Equal(sha256Hash[:], shake256Hash) {
-		t.Error("SHA-256 and SHAKE-256 should produce different hashes")
+	mlDesc := descriptor.Descriptor{1, 0, 0}
+	sphincsDesc := descriptor.Descriptor{0, 0, 0}
+	if mlWallet.GetDescriptor().ToDescriptor() != mlDesc || sphincsWallet.GetDescriptor().ToDescriptor() != sphincsDesc {
+		t.Fatal("unexpected wallet descriptor")
 	}
 
-	// Verify public keys are different (different algorithms, different keys)
-	// Keys have different sizes, so they must be different
-	mlPKLen := len(mlWallet.GetPK())
-	sphincsPKLen := len(sphincsWallet.GetPK())
-	if mlPKLen == sphincsPKLen {
-		t.Errorf("public key sizes should differ: ML-DSA=%d, SPHINCS+=%d",
-			mlPKLen, sphincsPKLen)
+	mlDerived := seed.HashSHAKE256_32(mlDesc)
+	sphincsDerived := seed.HashSHAKE256_96(sphincsDesc)
+	if bytes.HasPrefix(sphincsDerived[:], mlDerived[:]) {
+		t.Error("ML-DSA-87 key seed must not be a prefix of the SPHINCS+ key seed")
 	}
 
-	// Addresses should be different (different PKs and descriptors)
+	mlInput := append(mlDesc[:], seed[:]...)
+	mlSeed := [ml_dsa_87.SEED_BYTES]byte(sha3.SumSHAKE256(mlInput, ml_dsa_87.SEED_BYTES))
+	mlKey, err := ml_dsa_87.NewMLDSA87FromSeed(mlSeed)
+	if err != nil {
+		t.Fatalf("failed to create ML-DSA-87 key from the derived seed: %v", err)
+	}
+	if mlWallet.GetPK() != mlKey.GetPK() {
+		t.Error("ML-DSA-87 wallet public key should be derived from SHAKE256(descriptor || seed, 32)")
+	}
+
+	sphincsInput := append(sphincsDesc[:], seed[:]...)
+	sphincsSeed := [sphincsplus_256s.CRYPTO_SEEDBYTES]byte(sha3.SumSHAKE256(sphincsInput, sphincsplus_256s.CRYPTO_SEEDBYTES))
+	sphincsKey, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(sphincsSeed)
+	if err != nil {
+		t.Fatalf("failed to create SPHINCS+ key from the derived seed: %v", err)
+	}
+	if sphincsWallet.GetPK() != sphincsKey.GetPK() {
+		t.Error("SPHINCS+ wallet public key should be derived from SHAKE256(descriptor || seed, CRYPTO_SEEDBYTES)")
+	}
+
 	if mlWallet.GetAddress() == sphincsWallet.GetAddress() {
 		t.Error("addresses from different algorithms should differ")
 	}
