@@ -44,7 +44,7 @@ func NewWallet() (*Wallet, error) {
 
 // NewWalletFromSeed derives a wallet from a 48-byte common seed using the
 // default ML-DSA-87 descriptor. The keypair is generated from
-// SHA-256(seed); see the package doc "Seed Derivation" section.
+// SHAKE256(descriptor || seed, 32); see the package doc "Seed Derivation" section.
 func NewWalletFromSeed(seed common.Seed) (*Wallet, error) {
 	desc, err := NewMLDSA87Descriptor()
 	if err != nil {
@@ -52,7 +52,7 @@ func NewWalletFromSeed(seed common.Seed) (*Wallet, error) {
 		//rationale: descriptor uses hardcoded valid wallet type, cannot fail
 		return nil, fmt.Errorf("failed to create descriptor: %w", err)
 	}
-	d, err := ml_dsa_87.NewMLDSA87FromSeed(seed.HashSHA256())
+	d, err := ml_dsa_87.NewMLDSA87FromSeed(seed.HashSHAKE256_32(desc.ToDescriptor()))
 	if err != nil {
 		//coverage:ignore
 		//rationale: keypair generation only fails if buffer sizes wrong, Go's type system guarantees correct sizes
@@ -101,7 +101,7 @@ func NewWalletFromExtendedSeed(extendedSeed common.ExtendedSeed) (*Wallet, error
 		return nil, fmt.Errorf(common.ErrExtendedSeedToSeed, wallettype.ML_DSA_87, err)
 	}
 
-	d, err := ml_dsa_87.NewMLDSA87FromSeed(seed.HashSHA256())
+	d, err := ml_dsa_87.NewMLDSA87FromSeed(seed.HashSHAKE256_32(desc.ToDescriptor()))
 	if err != nil {
 		//coverage:ignore
 		//rationale: keypair generation only fails if buffer sizes wrong, Go's type system guarantees correct sizes

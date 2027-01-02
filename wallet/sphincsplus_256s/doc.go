@@ -52,12 +52,14 @@
 //
 // # Seed Derivation
 //
-// The wallet uses a 48-byte common seed that is expanded with SHAKE-256 to
-// produce the 96-byte seed for SPHINCS+ key generation:
+// The wallet uses a 48-byte common seed. The 96-byte seed for SPHINCS+ key
+// generation is SHAKE-256 over the wallet's 3-byte descriptor followed by the
+// raw seed bytes, with no other prefix or separator:
 //
-//	Common Seed (48 bytes) → SHAKE-256 → SPHINCS+ Seed (96 bytes) → Keypair
+//	SHAKE-256(Descriptor (3 bytes) || Common Seed (48 bytes)) → SPHINCS+ Seed (96 bytes) → Keypair
 //
-// This differs from ML-DSA-87 which uses SHA-256 for seed derivation.
+// The descriptor is the one the wallet carries, so the hash input is the
+// wallet's 51-byte extended seed.
 //
 // # Address Format
 //

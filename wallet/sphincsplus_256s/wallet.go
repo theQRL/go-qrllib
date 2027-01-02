@@ -106,7 +106,7 @@ func NewWalletFromSeed(seed common.Seed) (*Wallet, error) {
 		//rationale: descriptor uses hardcoded valid wallet type, cannot fail
 		return nil, fmt.Errorf("failed to create descriptor: %w", err)
 	}
-	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(sphincsplus_256s.CRYPTO_SEEDBYTES)))
+	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(desc.ToDescriptor(), sphincsplus_256s.CRYPTO_SEEDBYTES)))
 	if err != nil {
 		//coverage:ignore
 		//rationale: keypair generation only fails if buffer sizes wrong, Go's type system guarantees correct sizes
@@ -151,7 +151,7 @@ func NewWalletFromExtendedSeed(extendedSeed common.ExtendedSeed) (*Wallet, error
 		return nil, fmt.Errorf(common.ErrExtendedSeedToSeed, wallettype.SPHINCSPLUS_256S, err)
 	}
 
-	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(sphincsplus_256s.CRYPTO_SEEDBYTES)))
+	d, err := sphincsplus_256s.NewSphincsPlus256sFromSeed(toSphincsPlus256sSeed(seed.HashSHAKE256(desc.ToDescriptor(), sphincsplus_256s.CRYPTO_SEEDBYTES)))
 	if err != nil {
 		//coverage:ignore
 		return nil, err
