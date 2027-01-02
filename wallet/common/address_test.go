@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -242,35 +243,43 @@ func TestStringToAddressAcceptsChecksummedAndUniformCase(t *testing.T) {
 	}
 }
 
-func TestIsValidAddressRejectsCaseFlipInChecksum(t *testing.T) {
-	v := parityVectors[0]
-	body := []byte(v.checksummed[1:])
-	// Flip the case of the first hex letter.
-	flipIdx := -1
-	for i, c := range body {
-		if (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
-			flipIdx = i
-			break
+func TestAddressRejectsChecksumMutations(t *testing.T) {
+	// The full wallet vector and both mutations are pinned by the specification.
+	suffix, ok := strings.CutPrefix(parityVectors[0].checksummed, "Qb08a")
+	if !ok {
+		t.Fatal("unexpected full wallet checksum prefix")
+	}
+	for _, prefix := range []string{"QB08a", "Qb18a"} {
+		corrupted := prefix + suffix
+		if IsValidAddress(corrupted) || IsValidChecksumAddress(corrupted) {
+			t.Errorf("accepted checksum mutation %s", prefix)
 		}
 	}
-	if flipIdx == -1 {
-		t.Fatal("parity vector must contain at least one hex letter")
-	}
-	if body[flipIdx] >= 'a' && body[flipIdx] <= 'f' {
-		body[flipIdx] -= 'a' - 'A'
-	} else {
-		body[flipIdx] += 'a' - 'A'
-	}
-	corrupted := "Q" + string(body)
-	if IsValidAddress(corrupted) {
-		t.Errorf("expected case-flipped checksum to be rejected, got accepted: %s", corrupted)
+}
+
+func TestAddressRejectsChecksumCaseFlip(t *testing.T) {
+	for _, v := range parityVectors {
+		body := []byte(v.checksummed[1:])
+		i := bytes.IndexAny(body, "abcdefABCDEF")
+		if i < 0 {
+			continue // Digit-only addresses have no checksum letters.
+		}
+		body[i] ^= 'a' ^ 'A'
+		corrupted := "Q" + string(body)
+		if IsValidChecksumAddress(corrupted) {
+			t.Errorf("%s: strict validator accepted a case flip", v.name)
+		}
+		// The permissive validator also accepts uniform-case hex.
+		if bytes.ContainsAny(body, "abcdef") && bytes.ContainsAny(body, "ABCDEF") && IsValidAddress(corrupted) {
+			t.Errorf("%s: permissive validator accepted a mixed-case checksum error", v.name)
+		}
 	}
 }
 
 func TestGetAddressMLDSA87(t *testing.T) {
 	descBytes := descriptor.GetDescriptorBytes(wallettype.ML_DSA_87, [2]byte{0x00, 0x00})
 	desc := descriptor.New(descBytes)
-	pk := make([]byte, MLDSA87PKSize)
+	pk := bytes.Repeat([]byte{0x42}, MLDSA87PKSize)
 
 	got, err := GetAddress(pk, desc)
 	if err != nil {

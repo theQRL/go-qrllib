@@ -115,6 +115,16 @@ func TestNewWalletFromExtendedSeed_GatedWhenNotIssuable(t *testing.T) {
 	})
 }
 
+func TestGetSphincsPlus256sAddress_GatedWhenNotIssuable(t *testing.T) {
+	withGateClosed(t, func() {
+		// A caller can construct both array types without creating a wallet.
+		addr, err := GetSphincsPlus256sAddress(PK{}, Descriptor{})
+		if !errors.Is(err, common.ErrWalletTypeNotIssuable) || addr != [common.AddressSize]byte{} {
+			t.Fatalf("expected no address and ErrWalletTypeNotIssuable, got %x, %v", addr, err)
+		}
+	})
+}
+
 func TestVerify_GatedWhenNotVerifiable(t *testing.T) {
 	// Build a real signature with the gate open so we have valid material
 	// to feed Verify with. Then flip the gate closed and assert Verify

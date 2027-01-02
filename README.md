@@ -278,17 +278,30 @@ if err != nil {
 ok := ml_dsa_87.Verify(message, sig[:], &pk, desc)
 ```
 
-The same API shape is available at
-`github.com/theQRL/go-qrllib/wallet/sphincsplus_256s`,
-but note that the QRL wallet layer currently treats SPHINCS+/SLH-DSA as
-**non-issuable**
-(it remains verifiable, so existing addresses keep working): wallet creation
-under that
-type is gated until the QRL-adopted SLH-DSA parameter set is finalised. See the
-SPHINCS+
-notes below and `wallet/common/wallettype/type.go` for the `IsIssuable` /
-`IsVerifiable`
-split.
+**ML-DSA-87 is the only active wallet type.** The SPHINCS+/SLH-DSA
+descriptor is reserved. Production wallets reject it for creation,
+restoration, address derivation and signature verification. The
+`crypto/sphincsplus_256s` primitive remains available separately.
+
+#### Pre-release wallet API changes
+
+Wallets now derive key seeds using `SHAKE256(descriptor || wallet_seed, n)`.
+Restoring an earlier v2 seed or mnemonic produces different keys and a
+different address. Regenerate pre-release wallets. Legacy XMSS is unchanged.
+
+- The fixed-size methods `Seed.HashSHAKE256_32` (ML-DSA-87) and
+  `Seed.HashSHAKE256_96` (experimental SPHINCS+-256s) take the wallet
+  descriptor and return arrays. They replace `Seed.HashSHA256` and the
+  variable-length `Seed.HashSHAKE256`.
+- `common.GetAddress` and `ml_dsa_87.GetMLDSA87Address` now reject weak
+  ML-DSA-87 public keys, matching `wallet.GetAddressFromPKAndDescriptor`.
+- `wallet.GetAddressFromPKAndDescriptor` now wraps the validation error
+  with `%w`. Invalid-descriptor messages include the wallet type. Use
+  `errors.Is(err, cryptoerrors.ErrWeakPublicKey)` to detect weak keys,
+  importing `github.com/theQRL/go-qrllib/crypto/errors` as `cryptoerrors`.
+- `sphincsplus_256s.GetSphincsPlus256sAddress` now enforces the same
+  issuance check as the wallet constructors. It returns an error wrapping
+  `common.ErrWalletTypeNotIssuable` while the type is reserved.
 
 ### `crypto.Signer` Interface (ML-DSA-87)
 

@@ -19,16 +19,15 @@ const (
 	ErrInvalidSeedLength                 = "%s invalid seed length %d, expected %d"
 	ErrInvalidExtendedSeedLength         = "%s invalid extended seed length %d, expected %d"
 	// ErrWeakPublicKey wraps cryptoerrors.ErrWeakPublicKey with the wallet
-	// type. Returned by BytesToPK / HexStrToPK for a weak public key, a
-	// shape key generation never produces.
+	// type. Key import and address derivation both reject weak keys.
 	ErrWeakPublicKey = "%s public key rejected: %w"
 )
 
 // Sentinel errors for wallet-type gating. Compare with errors.Is.
 //
-// ErrWalletTypeNotIssuable is returned by wallet constructors when the
-// requested wallet type is recognised by the descriptor format but is
-// not currently enabled for new wallet construction. Today this means
+// ErrWalletTypeNotIssuable is returned by wallet constructors and the
+// SPHINCS+ address helper when the requested type is recognised by the
+// descriptor format but is disabled for new wallets. Today this means
 // SPHINCSPLUS_256S, which is reserved as a forward placeholder for QRL's
 // eventual SLH-DSA (FIPS 205) adoption. See
 // [github.com/theQRL/go-qrllib/wallet/common/wallettype.WalletType.IsIssuable].

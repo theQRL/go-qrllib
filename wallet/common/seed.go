@@ -35,23 +35,23 @@ func (s Seed) ToBytes() []byte {
 // fixed by the type and no slice-to-array conversion is needed by callers.
 func (s Seed) HashSHAKE256_32(d descriptor.Descriptor) [32]byte {
 	var out [32]byte
-	h := sha3.NewSHAKE256()
-	_, _ = h.Write(d[:])  // SHAKE.Write never returns an error
-	_, _ = h.Write(s[:])  // SHAKE.Write never returns an error
-	_, _ = h.Read(out[:]) // SHAKE.Read always fills the buffer and never returns an error
+	hashSHAKE256Into(out[:], d, &s)
 	return out
 }
 
-// HashSHAKE256 returns the first size bytes of SHAKE256(descriptor || seed):
-// SHAKE-256 output over the 3-byte wallet descriptor followed by the raw seed
-// bytes, with no other prefix or separator.
-func (s Seed) HashSHAKE256(d descriptor.Descriptor, size uint32) []byte {
-	out := make([]byte, size)
-	h := sha3.NewSHAKE256()
-	_, _ = h.Write(d[:]) // SHAKE.Write never returns an error
-	_, _ = h.Write(s[:]) // SHAKE.Write never returns an error
-	_, _ = h.Read(out)   // SHAKE.Read always fills the buffer and never returns an error
+// HashSHAKE256_96 returns SHAKE256(descriptor || seed, 96) for the
+// experimental SPHINCS+-256s wallet.
+func (s Seed) HashSHAKE256_96(d descriptor.Descriptor) [96]byte {
+	var out [96]byte
+	hashSHAKE256Into(out[:], d, &s)
 	return out
+}
+
+func hashSHAKE256Into(out []byte, d descriptor.Descriptor, seed *Seed) {
+	h := sha3.NewSHAKE256()
+	_, _ = h.Write(d[:])    // SHAKE.Write never returns an error
+	_, _ = h.Write(seed[:]) // SHAKE.Write never returns an error
+	_, _ = h.Read(out)      // SHAKE.Read always fills the buffer and never returns an error
 }
 
 // trimHexPrefix removes at most one leading "0x"/"0X".

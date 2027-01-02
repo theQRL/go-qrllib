@@ -1,27 +1,19 @@
 package common
 
 import (
+	"crypto/sha3"
 	"encoding/hex"
 	"fmt"
 	"strings"
 
-	"crypto/sha3"
-
+	"github.com/theQRL/go-qrllib/crypto/ml_dsa_87"
 	"github.com/theQRL/go-qrllib/wallet/common/descriptor"
 	"github.com/theQRL/go-qrllib/wallet/common/wallettype"
 )
 
-/*
-UnsafeGetAddress builds the address bytes from a validated descriptor and public key.
-
-Rationale: this is a fast-path used by wallet implementations that already validate
-the descriptor type and public key length during construction. Skipping checks avoids
-repeat validation on every call, but it is unsafe for untrusted inputs.
-
-Callers MUST ensure:
-  - desc.IsValid() is true for the intended wallet type
-  - pk is the correct length for that wallet type
-*/
+// UnsafeGetAddress hashes a descriptor and public key that the caller has
+// already validated, including key length and strength. Wallets use it for
+// their own generated keys. Use [GetAddress] for untrusted inputs.
 func UnsafeGetAddress(pk []byte, desc descriptor.Descriptor) [AddressSize]byte {
 	//noinspection GoBoolExpressions
 	if AddressSize > 64 {
@@ -39,34 +31,24 @@ func UnsafeGetAddress(pk []byte, desc descriptor.Descriptor) [AddressSize]byte {
 	return addr
 }
 
-// GetAddress validates the descriptor and public key length, then derives the address.
-// It is the safe wrapper around UnsafeGetAddress for untrusted inputs.
+// GetAddress derives an address from a caller-supplied public key. It rejects
+// unsupported descriptors, incorrect key lengths and weak ML-DSA-87 keys.
 func GetAddress(pk []byte, desc descriptor.Descriptor) ([AddressSize]byte, error) {
 	var addr [AddressSize]byte
-	if !desc.IsValid() {
-		return addr, fmt.Errorf(ErrInvalidDescriptor, wallettype.WalletType(desc.Type()))
+	wt := wallettype.WalletType(desc.Type())
+	if !desc.IsValid() || wt != wallettype.ML_DSA_87 {
+		return addr, fmt.Errorf(ErrInvalidDescriptor, wt)
 	}
-	expectedSize, err := expectedPKSize(desc)
-	if err != nil {
-		//coverage:ignore
-		//rationale: desc.IsValid() above already validates the wallet type
-		return addr, err
+	if len(pk) != MLDSA87PKSize {
+		return addr, fmt.Errorf(ErrInvalidPKSize, wt, len(pk), MLDSA87PKSize)
 	}
-	if len(pk) != expectedSize {
-		return addr, fmt.Errorf(ErrInvalidPKSize, wallettype.WalletType(desc.Type()), len(pk), expectedSize)
-	}
-	return UnsafeGetAddress(pk, desc), nil
-}
 
-func expectedPKSize(desc descriptor.Descriptor) (int, error) {
-	switch wallettype.WalletType(desc.Type()) {
-	case wallettype.ML_DSA_87:
-		return MLDSA87PKSize, nil
-	default:
-		//coverage:ignore
-		//rationale: only called from GetAddress after desc.IsValid() check
-		return 0, fmt.Errorf(ErrInvalidDescriptor, wallettype.WalletType(desc.Type()))
+	// The length check above makes this array conversion safe. Validate and hash the same copy.
+	key := [MLDSA87PKSize]byte(pk)
+	if err := ml_dsa_87.ValidatePublicKey(&key); err != nil {
+		return addr, fmt.Errorf(ErrWeakPublicKey, wt, err)
 	}
+	return UnsafeGetAddress(key[:], desc), nil
 }
 
 /*

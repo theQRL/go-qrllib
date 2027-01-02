@@ -38,7 +38,8 @@
 // lowercase "q" prefix are rejected. Trimming hand-entered text is an
 // input-layer concern. For address generation:
 //
-//   - Use [GetAddress] for untrusted inputs (validates descriptor and pk length)
+//   - Use [GetAddress] for untrusted inputs. It validates the descriptor,
+//     public key length and ML-DSA-87 key strength.
 //   - Use [UnsafeGetAddress] only when the descriptor and public key have already
 //     been validated by the caller (wallet implementations rely on this fast-path).
 //
@@ -72,7 +73,7 @@
 // 51-byte extended seed), with no other prefix or separator:
 //
 //   - ML-DSA-87:     n = 32 ([Seed.HashSHAKE256_32])
-//   - SPHINCS+-256s: n = 96 ([Seed.HashSHAKE256])
+//   - SPHINCS+-256s (experimental): n = 96 ([Seed.HashSHAKE256_96])
 //
 // The descriptor is the one the wallet carries, the same bytes that feed the
 // address derivation and the signing context, so wallets that differ in any

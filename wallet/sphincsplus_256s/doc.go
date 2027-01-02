@@ -11,12 +11,12 @@
 //
 // Until that activation:
 //
-//   - All public wallet constructors (NewWallet, NewWalletFromSeed, etc.)
-//     return [github.com/theQRL/go-qrllib/wallet/common.ErrWalletTypeNotIssuable].
+//   - All public wallet constructors and [GetSphincsPlus256sAddress] return
+//     [github.com/theQRL/go-qrllib/wallet/common.ErrWalletTypeNotIssuable].
 //   - [Verify] returns false regardless of signature material.
 //   - Common wallet descriptors and wallet types with SPHINCSPLUS_256S are
-//     invalid; only this package's experimental descriptor type accepts them
-//     during tests.
+//     invalid. The package-local descriptor can still represent the reserved
+//     type for experimental tests.
 //
 // The implementation below is otherwise complete and is exercised end-to-end
 // by the package test suite via an internal opt-in. SLH-DSA activation must
